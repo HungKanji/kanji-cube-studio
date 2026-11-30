@@ -1,0 +1,116 @@
+/* Lobby, Algs, Trainers, Arena, Heatmap */
+.lobby-hero {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.mode-big-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+}
+
+.mode-card {
+  backdrop-filter: blur(var(--glass-blur));
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s;
+}
+
+.mode-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.alg-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.alg-card.is-learned { border-color: rgba(63, 185, 80, 0.5); }
+
+.alg-card-top { display: flex; gap: 12px; align-items: center; }
+
+.attack-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.strip-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.28);
+  width: 54px;
+}
+
+.strip-item.current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.strip-item.done { opacity: 0.55; border-color: var(--green); }
+.strip-check {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  background: var(--green);
+  color: #000;
+  font-size: 0.65rem;
+  font-weight: 900;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.xp-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.xp-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transition: width 0.3s;
+}
+
+.heatmap-grid {
+  display: grid;
+  grid-template-flow: column;
+  grid-template-rows: repeat(7, 12px);
+  grid-auto-columns: 12px;
+  gap: 3px;
+  overflow-x: auto;
+  padding: 4px 0;
+}
+
+.heatmap-cell {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+@media (max-width: 900px) {
+  .lobby-hero { grid-template-columns: 1fr; }
+}

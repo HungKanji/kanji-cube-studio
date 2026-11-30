@@ -1,0 +1,4 @@
+.firebaserc
+*.log
+.DS_Store
+Thumbs.db
