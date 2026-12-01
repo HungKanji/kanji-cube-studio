@@ -100,6 +100,20 @@ export function buildTimerPageHTML(cfg) {
           </div>
         </div>
 
+        <!-- Thanh trạng thái Smart Timer Bluetooth (chỉ hiện khi ở chế độ Smart Timer BT) -->
+        <div id="tmSmartTimerBox" class="hidden" style="width:100%;margin-top:12px;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:rgba(5,8,14,0.45);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;" data-no-timer="1">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span id="tmSmartTimerStatus" class="badge badge-warn">Chưa kết nối Smart Timer</span>
+            <span id="tmSmartTimerBat" class="badge hidden">🔋 —</span>
+            <span id="tmSmartTimerPad" class="badge badge-accent">Chờ đặt tay lên pad</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <button id="tmSmartTimerInspBtn" type="button" class="btn btn-sm hidden">👁 Quan sát 15s</button>
+            <button id="tmSmartTimerMacBtn" type="button" class="btn btn-sm hidden">🔑 Đổi MAC</button>
+            <button id="tmSmartTimerConnectBtn" type="button" class="btn btn-sm btn-primary">📡 Chọn Timer BT</button>
+          </div>
+        </div>
+
         <!-- Vùng hiển thị đồng hồ chính -->
         <div style="width:100%;margin:8px 0;">
           <div id="tmInspectionHint" class="badge badge-warn hidden" style="margin-bottom:4px;">Quan sát WCA</div>
@@ -721,16 +735,28 @@ export async function openBluetoothModal({ onConnectSuccess } = {}) {
 
   if (btMod?.openBluetoothModal) {
     const manager = btMod.bluetoothManager;
-    const prevMode = manager?.getMode?.();
-    const m = btMod.openBluetoothModal({
-      onClose: () => {
-        const nextMode = manager?.getMode?.();
-        if (nextMode && nextMode !== prevMode) {
-          if (nextMode === 'timer') store.update({ inputMode: 'smart-timer' });
-          else store.update({ inputMode: 'smart-cube' });
-          if (onConnectSuccess) onConnectSuccess({ mode: nextMode, simulated: nextMode === 'sim' });
+    let notified = false;
+    const syncAndNotify = () => {
+      if (notified) return;
+      const nextMode = manager?.getMode?.();
+      if (nextMode) {
+        notified = true;
+        const targetInput = nextMode === 'timer' ? 'smart-timer' : 'smart-cube';
+        if (store.get().inputMode !== targetInput) {
+          store.update({ inputMode: targetInput });
+        }
+        if (onConnectSuccess) {
+          onConnectSuccess({
+            mode: nextMode,
+            simulated: manager?.getRawMode?.() === 'sim' || manager?.getRawMode?.() === 'timer-sim'
+          });
         }
       }
+    };
+
+    const m = btMod.openBluetoothModal({
+      onConnected: () => syncAndNotify(),
+      onClose: () => syncAndNotify()
     });
     return m;
   }

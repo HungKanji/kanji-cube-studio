@@ -137,6 +137,14 @@ export default {
     const smartSyncBtn = el.querySelector('#tmSmartSyncBtn');
     const smartResetBtn = el.querySelector('#tmSmartResetBtn');
 
+    const smartTimerBox = el.querySelector('#tmSmartTimerBox');
+    const smartTimerStatusEl = el.querySelector('#tmSmartTimerStatus');
+    const smartTimerBatEl = el.querySelector('#tmSmartTimerBat');
+    const smartTimerPadEl = el.querySelector('#tmSmartTimerPad');
+    const smartTimerInspBtn = el.querySelector('#tmSmartTimerInspBtn');
+    const smartTimerMacBtn = el.querySelector('#tmSmartTimerMacBtn');
+    const smartTimerConnectBtn = el.querySelector('#tmSmartTimerConnectBtn');
+
     const inspHintEl = el.querySelector('#tmInspectionHint');
     const readoutEl = el.querySelector('#tmReadout');
     const phaseStatusEl = el.querySelector('#tmPhaseStatus');
@@ -275,6 +283,10 @@ export default {
 
       manualForm.classList.toggle('hidden', mode !== 'manual');
       smartCubeBox.classList.toggle('hidden', mode !== 'smart-cube');
+      smartTimerBox?.classList.toggle('hidden', mode !== 'smart-timer');
+
+      const inspAvailable = Boolean(st.inspection) && getEvent(currentEvent).inspection !== false;
+      smartTimerInspBtn?.classList.toggle('hidden', !inspAvailable);
 
       if (mode === 'manual') {
         hintFooterEl.textContent = 'Chế độ nhập tay: gõ thời gian (VD: 12.34, 1234, 1:02.5+, DNF) rồi nhấn Enter.';
@@ -282,7 +294,9 @@ export default {
         hintFooterEl.textContent = 'Smart Cube 3D: xáo theo scramble, nước xoay đầu tiên tự bấm giờ và tự dừng khi giải xong.';
         ensureSmartCubeView();
       } else if (mode === 'smart-timer') {
-        hintFooterEl.textContent = 'Smart Timer BT: nhấn Bluetooth để kết nối Stackmat / Smart Timer.';
+        hintFooterEl.textContent = inspAvailable
+          ? 'Smart Timer BT: Nhấn Space (hoặc nút Quan sát 15s) để đếm ngược WCA → Đặt 2 tay lên Timer → Thả tay chạy → Đập 2 tay để lưu đúng thời gian phần cứng.'
+          : 'Smart Timer BT: Đặt 2 tay lên pad Timer chờ đèn xanh → Thả tay để chạy → Đập 2 tay để dừng và lưu thời gian chính xác từ phần cứng.';
       } else {
         hintFooterEl.textContent = 'Giữ Space (hoặc chạm giữ) để sẵn sàng • Thả để bắt đầu • Phím bất kỳ để dừng • Esc để huỷ';
       }
@@ -386,9 +400,9 @@ export default {
       updateNet2D();
     }
 
-    async function recordSolve({ time, penalty = 'OK', phases = [], reconstruction = null, isManual = false }) {
+    async function recordSolve({ time, penalty = 'OK', phases = [], reconstruction = null, isManual = false, isHardware = false }) {
       const cfg = store.get();
-      if (!isManual && cfg.suspiciousCheck !== false && currentEvent === '333' && time < 2500 && penalty !== 'DNF') {
+      if (!isManual && !isHardware && cfg.suspiciousCheck !== false && currentEvent === '333' && time < 2500 && penalty !== 'DNF') {
         const keep = await confirmDialog(
           `Thời gian ${formatTime(time, cfg.precision === 3 ? 3 : 2)}s trên 3×3 có vẻ quá nhanh (bất thường). Bạn vẫn muốn lưu lượt giải này?`,
           'Kiểm tra lượt giải bất thường'
@@ -589,76 +603,182 @@ export default {
 
     async function initBluetoothListeners() {
       let lastExternalStopSig = '';
+
+      const formatPadBadge = (timerState) => {
+        const s = String(timerState?.state || '').toUpperCase();
+        const prec = store.get().precision === 3 ? 3 : 2;
+        if (s === 'HANDS_ON') return { text: '✋ Đang đặt tay', cls: 'badge badge-warn' };
+        if (s === 'GET_SET') return { text: '🟢 Sẵn sàng — Thả tay!', cls: 'badge badge-pass' };
+        if (s === 'RUNNING') return { text: '⏱ Đang bấm giờ…', cls: 'badge badge-accent' };
+        if (s === 'STOPPED') {
+          const ms = timerState?.timeMs;
+          return {
+            text: Number.isFinite(ms) ? `🏁 Đã dừng (${formatTime(ms, prec)}s)` : '🏁 Đã dừng',
+            cls: 'badge badge-pass'
+          };
+        }
+        return { text: 'Chờ đặt tay lên pad', cls: 'badge badge-accent' };
+      };
+
       const updateBtBadge = (st) => {
-        if (!smartStatusEl) return;
-        if (st?.connected) {
-          smartStatusEl.className = 'badge badge-pass';
-          smartStatusEl.textContent = `Đã kết nối: ${st.deviceName || st.name || 'Smart Device'}`;
-        } else {
-          smartStatusEl.className = 'badge badge-warn';
-          smartStatusEl.textContent = 'Chưa kết nối thiết bị';
+        const connected = Boolean(st?.connected);
+        const devLabel = st?.deviceName || st?.name || 'Smart Device';
+
+        if (btBtn) {
+          btBtn.className = `btn btn-sm ${connected ? 'btn-primary' : ''}`;
+          btBtn.textContent = connected ? `📡 ${devLabel}` : '📡 Bluetooth';
+        }
+
+        if (smartStatusEl) {
+          if (connected && st?.mode !== 'timer') {
+            smartStatusEl.className = 'badge badge-pass';
+            smartStatusEl.textContent = `Đã kết nối: ${devLabel}`;
+          } else {
+            smartStatusEl.className = 'badge badge-warn';
+            smartStatusEl.textContent = 'Chưa kết nối Smart Cube';
+          }
+        }
+
+        if (smartTimerStatusEl) {
+          if (connected && st?.mode === 'timer') {
+            const handshakeWarn = st.handshakeOk === false;
+            smartTimerStatusEl.className = `badge ${handshakeWarn ? 'badge-warn' : 'badge-pass'}`;
+            smartTimerStatusEl.textContent = handshakeWarn
+              ? `${devLabel} (chờ xác thực MAC)`
+              : `Đã kết nối: ${devLabel}`;
+            if (smartTimerConnectBtn) smartTimerConnectBtn.textContent = '📡 Đổi Timer';
+          } else {
+            smartTimerStatusEl.className = 'badge badge-warn';
+            smartTimerStatusEl.textContent = 'Chưa kết nối Smart Timer';
+            if (smartTimerConnectBtn) smartTimerConnectBtn.textContent = '📡 Chọn Timer BT';
+          }
+        }
+
+        if (smartTimerBatEl) {
+          if (connected && st?.mode === 'timer' && typeof st?.battery === 'number') {
+            smartTimerBatEl.classList.remove('hidden');
+            smartTimerBatEl.textContent = `🔋 ${st.battery}%`;
+          } else {
+            smartTimerBatEl.classList.add('hidden');
+          }
+        }
+
+        if (smartTimerMacBtn) {
+          smartTimerMacBtn.classList.toggle('hidden', !(connected && st?.mode === 'timer' && st?.canChangeMac));
+        }
+
+        if (smartTimerPadEl) {
+          const pb = formatPadBadge(st?.timerState);
+          smartTimerPadEl.className = pb.cls;
+          smartTimerPadEl.textContent = pb.text;
         }
       };
 
-      const onBusMove = (p) => handleSmartCubeMove(p);
-      const onBusState = (st) => {
-        updateBtBadge(st);
-      };
-      const onBusFacelets = (facelets) => {
+      const onFacelets = (facelets) => {
         if (typeof facelets === 'string' && facelets.length === 54) {
           smartSim = Cube.fromFacelets(facelets);
           smartCubeView?.setState(smartSim);
         }
       };
-      const onBusTimer = async (ev) => {
+
+      const onSmartTimerEvent = async (ev) => {
+        if (disposed) return;
+        const btIsTimer = btManagerRef?.getMode?.() === 'timer';
+        if (btIsTimer && store.get().inputMode !== 'smart-timer') {
+          store.update({ inputMode: 'smart-timer' });
+        }
         if (store.get().inputMode !== 'smart-timer') return;
+
         const stName = String(ev?.state || '').toUpperCase();
         const ms = Number.isFinite(ev?.timeMs) ? ev.timeMs : ev?.time;
-        if (stName === 'RUNNING') {
+
+        if (smartTimerPadEl) {
+          const pb = formatPadBadge({ state: stName, timeMs: ms });
+          smartTimerPadEl.className = pb.cls;
+          smartTimerPadEl.textContent = pb.text;
+        }
+
+        if (stName === 'HANDS_ON') {
+          engine.setExternalPreviewState('holding');
+        } else if (stName === 'GET_SET') {
+          engine.setExternalPreviewState('ready');
+        } else if (stName === 'IDLE' || stName === 'HANDS_OFF') {
+          engine.setExternalPreviewState('idle');
+        } else if (stName === 'RUNNING') {
           lastExternalStopSig = '';
           engine.startFromExternal();
-        } else if (stName === 'STOPPED' && Number.isFinite(ms)) {
-          const sig = `${Math.round(ms)}_${Math.floor(performance.now() / 500)}`;
+        } else if (stName === 'STOPPED' && Number.isFinite(ms) && ms > 0) {
+          const sig = `${Math.round(ms)}_${Math.floor(performance.now() / 650)}`;
           if (sig === lastExternalStopSig) return;
           lastExternalStopSig = sig;
-          engine.stopFromExternal();
-          await recordSolve({ time: ms, penalty: ev.penalty || 'OK' });
+
+          const ext = engine.stopFromExternal(ms, ev.penalty);
+          const finalPen = ext?.penalty || ev.penalty || 'OK';
+          const saved = await recordSolve({ time: ms, penalty: finalPen, isHardware: true });
+          if (saved) {
+            const prec = store.get().precision === 3 ? 3 : 2;
+            readoutEl.textContent = formatSolveTime(saved, prec);
+          }
         }
       };
 
-      btUnsubscribers.push(
-        bus.on('bt:move', onBusMove),
-        bus.on('bt:state', onBusState),
-        bus.on('bt:facelets', onBusFacelets),
-        bus.on('bt:timer', onBusTimer),
-        bus.on('bluetooth:disconnect', () => updateBtBadge({ connected: false }))
-      );
-
       try {
         const btMod = await import('../bluetooth/manager.js');
-        const mgr = btMod?.btManager || btMod?.bluetoothManager || btMod?.default || btMod;
+        const mgr = btMod?.bluetoothManager || btMod?.btManager || btMod?.default;
         btManagerRef = mgr;
         if (mgr?.on) {
+          const hConnect = (st) => updateBtBadge(st || mgr.getStatus?.());
+          const hDisconnect = () => {
+            updateBtBadge({ connected: false });
+            if (engine.state === 'running') {
+              store.update({ inputMode: 'timer' });
+              toast('Mất kết nối Smart Timer! Bạn có thể nhấn Space hoặc chạm màn hình để dừng lượt giải.', 'warn', 3800);
+            }
+          };
+          const hBattery = () => updateBtBadge(mgr.getStatus?.());
           const hMove = (m) => handleSmartCubeMove(m);
           const hState = async (s) => {
-            updateBtBadge(mgr.getStatus?.() || s);
-            await onBusTimer(s);
+            updateBtBadge(mgr.getStatus?.());
+            await onSmartTimerEvent(s);
           };
-          const hFace = (f) => onBusFacelets(f);
+          const hFace = (f) => onFacelets(f);
+
+          mgr.on('connect', hConnect);
+          mgr.on('disconnect', hDisconnect);
+          mgr.on('battery', hBattery);
           mgr.on('move', hMove);
           mgr.on('state', hState);
           mgr.on('facelets', hFace);
+
           btUnsubscribers.push(() => {
+            mgr.off?.('connect', hConnect);
+            mgr.off?.('disconnect', hDisconnect);
+            mgr.off?.('battery', hBattery);
             mgr.off?.('move', hMove);
             mgr.off?.('state', hState);
             mgr.off?.('facelets', hFace);
           });
-          if (mgr.getStatus?.()?.connected) {
-            updateBtBadge(mgr.getStatus());
+
+          const curStatus = mgr.getStatus?.();
+          if (curStatus?.connected) {
+            if (curStatus.mode === 'timer' && store.get().inputMode !== 'smart-timer') {
+              store.update({ inputMode: 'smart-timer' });
+            } else if ((curStatus.mode === 'cube' || curStatus.mode === 'sim') && store.get().inputMode === 'timer') {
+              store.update({ inputMode: 'smart-cube' });
+            }
+            updateBtBadge(curStatus);
+          } else {
+            updateBtBadge({ connected: false });
           }
         }
       } catch {
-        // Chưa có bluetooth/manager.js -> dùng fallback qua bus hoặc mô phỏng
+        // Dự phòng qua bus nếu chưa nạp được bluetooth/manager.js
+        btUnsubscribers.push(
+          bus.on('bt:move', (p) => handleSmartCubeMove(p)),
+          bus.on('bt:state', (st) => updateBtBadge(st)),
+          bus.on('bt:facelets', onFacelets),
+          bus.on('bt:timer', onSmartTimerEvent)
+        );
       }
     }
 
@@ -874,12 +994,40 @@ export default {
       open3DPreviewModal(getCurrentScramble(), currentEvent);
     });
 
-    btBtn.addEventListener('click', () => {
+    const openBtPicker = () => {
       openBluetoothModal({
         onConnectSuccess: () => {
           updateModeUI();
+          if (btManagerRef?.getStatus) {
+            const st = btManagerRef.getStatus();
+            if (st?.connected && smartTimerStatusEl) {
+              smartTimerStatusEl.className = `badge ${st.handshakeOk === false ? 'badge-warn' : 'badge-pass'}`;
+              smartTimerStatusEl.textContent = st.handshakeOk === false
+                ? `${st.deviceName} (chờ xác thực MAC)`
+                : `Đã kết nối: ${st.deviceName}`;
+            }
+          }
         }
       });
+    };
+
+    btBtn.addEventListener('click', openBtPicker);
+    smartTimerConnectBtn?.addEventListener('click', openBtPicker);
+
+    smartTimerMacBtn?.addEventListener('click', async () => {
+      if (!btManagerRef?.changeMacInteractive) return;
+      const ok = await btManagerRef.changeMacInteractive();
+      if (ok) {
+        toast('Đã xác thực địa chỉ MAC thành công!', 'success');
+      } else {
+        toast('Chưa nhận được phản hồi xác thực từ đồng hồ. Hãy kiểm tra lại MAC.', 'warn', 3200);
+      }
+    });
+
+    smartTimerInspBtn?.addEventListener('click', () => {
+      if (!engine.startInspectionExternal()) {
+        toast('Quan sát WCA đang chạy hoặc chưa được bật cho nội dung này.', 'info', 2000);
+      }
     });
 
     settingsBtn.addEventListener('click', () => {

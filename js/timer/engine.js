@@ -246,29 +246,91 @@ export class TimerEngine {
     this.cancel();
   }
 
+  startInspectionExternal() {
+    const cfg = this._getConfig();
+    if (!cfg.inspection) return false;
+    if (this.state === 'idle' || this.state === 'stopped') {
+      this._startInspection();
+      return true;
+    }
+    return false;
+  }
+
+  setExternalPreviewState(visualState) {
+    if (this.state === 'running') return;
+    const { precision } = this._getConfig();
+
+    if (visualState === 'holding') {
+      this._clearHoldTimer();
+      this._setState('holding');
+      if (!this._inspecting && this.onDisplay) {
+        this.onDisplay(formatTime(0, precision), 'holding');
+      }
+    } else if (visualState === 'ready') {
+      this._clearHoldTimer();
+      const changed = this.state !== 'ready';
+      this._setState('ready');
+      if (changed) playClick(true);
+      if (!this._inspecting && this.onDisplay) {
+        this.onDisplay(formatTime(0, precision), 'ready');
+      }
+    } else if (visualState === 'idle') {
+      if (this.state === 'holding' || this.state === 'ready') {
+        this._clearHoldTimer();
+        if (this._inspecting) {
+          this._setState('inspection');
+        } else {
+          this._setState('idle');
+          if (this.onDisplay) this.onDisplay(formatTime(0, precision), 'idle');
+        }
+      }
+    }
+  }
+
   startFromExternal() {
     if (this.state === 'running') return;
     this._startRunning();
   }
 
-  stopFromExternal() {
-    if (this.state !== 'running') return null;
+  stopFromExternal(overrideTimeMs = null, externalPenalty = null) {
+    const wasRunning = this.state === 'running';
+    if (!wasRunning && !(Number.isFinite(overrideTimeMs) && overrideTimeMs > 0)) {
+      return null;
+    }
     const now = performance.now();
-    const elapsed = Math.max(1, Math.round(now - this.runStartTime));
+    const browserElapsed = wasRunning
+      ? Math.max(1, Math.round(now - this.runStartTime))
+      : Math.round(overrideTimeMs);
+    const finalTime = Number.isFinite(overrideTimeMs) && overrideTimeMs > 0
+      ? Math.round(overrideTimeMs)
+      : browserElapsed;
+
     const cfg = this._getConfig();
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    if (this._inspecting) {
+      const insp = this.inspection.stop(false);
+      this.inspectionPenalty = insp.penalty;
+      this._inspecting = false;
+    }
+
     this._awaitingStopKeyUp = false;
+    this._stoppedAt = now;
     this._setState('stopped');
-    const pen = this.inspectionPenalty;
+    playClick(true);
+
+    let pen = this.inspectionPenalty || 'OK';
+    if (externalPenalty === 'DNF' || pen === 'DNF') pen = 'DNF';
+    else if (externalPenalty === '+2' || pen === '+2') pen = '+2';
+
     const displayText = pen === 'DNF'
       ? 'DNF'
-      : formatTime(elapsed + (pen === '+2' ? 2000 : 0), cfg.precision) + (pen === '+2' ? '+' : '');
+      : formatTime(finalTime + (pen === '+2' ? 2000 : 0), cfg.precision) + (pen === '+2' ? '+' : '');
     if (this.onDisplay) this.onDisplay(displayText, 'stopped');
     return {
-      time: elapsed,
+      time: finalTime,
       penalty: pen,
       phases: [...this.phases]
     };
@@ -276,6 +338,12 @@ export class TimerEngine {
 
   _onPressStart() {
     const cfg = this._getConfig();
+    if (cfg.inputMode === 'smart-timer') {
+      if (cfg.inspection && (this.state === 'idle' || this.state === 'stopped')) {
+        this._pendingInspection = true;
+      }
+      return;
+    }
     if (cfg.inputMode !== 'timer') return;
 
     if (this.state === 'idle' || this.state === 'stopped') {
@@ -292,6 +360,15 @@ export class TimerEngine {
 
   _onPressRelease() {
     const cfg = this._getConfig();
+    if (cfg.inputMode === 'smart-timer') {
+      if (this._pendingInspection) {
+        this._pendingInspection = false;
+        if (this.state === 'idle' || this.state === 'stopped') {
+          this._startInspection();
+        }
+      }
+      return;
+    }
     if (cfg.inputMode !== 'timer') return;
 
     if (this._pendingInspection) {
@@ -331,17 +408,21 @@ export class TimerEngine {
         return;
       }
 
+      const cfg = this._getConfig();
+
       if (this.state === 'running') {
+        // Khi đang bấm giờ bằng Smart Timer / Smart Cube phần cứng, không cho phím bấm vô tình làm dừng lượt giải
+        if (cfg.inputMode === 'smart-timer' || cfg.inputMode === 'smart-cube') return;
         if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || MODIFIER_KEYS.has(e.key)) return;
         e.preventDefault();
         this._handleRunTap();
         return;
       }
 
-      const cfg = this._getConfig();
-      if (cfg.inputMode !== 'timer') return;
+      if (cfg.inputMode !== 'timer' && cfg.inputMode !== 'smart-timer') return;
 
       if (e.code === 'Space' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (cfg.inputMode === 'smart-timer' && !cfg.inspection) return;
         e.preventDefault();
         if (e.repeat || this._spaceDown || this._awaitingStopKeyUp) return;
         this._spaceDown = true;
@@ -369,7 +450,8 @@ export class TimerEngine {
       this._spaceDown = false;
       this._touchActive = false;
       this._awaitingStopKeyUp = false;
-      if (this.state === 'holding' || this.state === 'ready') {
+      const cfg = this._getConfig();
+      if (cfg.inputMode === 'timer' && (this.state === 'holding' || this.state === 'ready')) {
         this._clearHoldTimer();
         this._setState(this._inspecting ? 'inspection' : 'idle');
       }
@@ -384,8 +466,16 @@ export class TimerEngine {
         if (isTypingOrModalOpen() || isInteractiveTarget(e.target)) return;
         const cfg = this._getConfig();
         if (this.state === 'running') {
+          if (cfg.inputMode === 'smart-timer' || cfg.inputMode === 'smart-cube') return;
           e.preventDefault();
           this._handleRunTap();
+          return;
+        }
+        if (cfg.inputMode === 'smart-timer') {
+          if (!cfg.inspection) return;
+          e.preventDefault();
+          this._touchActive = true;
+          this._onPressStart();
           return;
         }
         if (cfg.inputMode !== 'timer') return;

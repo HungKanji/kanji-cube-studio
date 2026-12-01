@@ -75,6 +75,7 @@ export default {
               <option value="subset">Tuỳ chọn subset PLL</option>
             </select>
             <button id="atkPickSubsetBtn" type="button" class="btn btn-sm hidden">Chọn cases</button>
+            <button id="atkBtBtn" type="button" class="btn btn-sm">📡 Timer BT</button>
             <button id="atkResetBtn" type="button" class="btn btn-sm">↺ Đặt lại lượt</button>
           </div>
         </div>
@@ -573,8 +574,81 @@ export default {
     prepareOrder();
     renderStatsAndHistory();
 
+    const atkBtBtn = el.querySelector('#atkBtBtn');
+    const syncAtkBtBtn = async () => {
+      try {
+        const { bluetoothManager } = await import('../bluetooth/manager.js');
+        const st = bluetoothManager.getStatus();
+        if (atkBtBtn) {
+          const ok = st.connected && st.mode === 'timer';
+          atkBtBtn.className = `btn btn-sm ${ok ? 'btn-primary' : ''}`;
+          atkBtBtn.textContent = ok ? `📡 ${st.deviceName}` : '📡 Timer BT';
+        }
+      } catch {}
+    };
+    syncAtkBtBtn();
+
+    atkBtBtn?.addEventListener('click', async () => {
+      try {
+        const { openBluetoothModal } = await import('../bluetooth/manager.js');
+        openBluetoothModal({
+          onConnected: () => syncAtkBtBtn(),
+          onClose: () => syncAtkBtBtn()
+        });
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    });
+
+    const offBtConnect = bus.on('bluetooth:connect', () => syncAtkBtBtn());
+    const offBtDisconnect = bus.on('bluetooth:disconnect', () => syncAtkBtBtn());
+    const offBtTimer = bus.on('bt:timer', (ev) => {
+      const stName = String(ev?.state || '').toUpperCase();
+      const ms = Number.isFinite(ev?.timeMs) ? ev.timeMs : ev?.time;
+      if (stName === 'HANDS_ON' && timerState === 'idle') {
+        if (attackState.completedRun) prepareOrder();
+        if (holdTimerId) { clearTimeout(holdTimerId); holdTimerId = null; }
+        timerState = 'holding';
+        setTimerClass('holding');
+        timerDisp.textContent = '0.00';
+      } else if (stName === 'GET_SET' && (timerState === 'idle' || timerState === 'holding')) {
+        if (holdTimerId) { clearTimeout(holdTimerId); holdTimerId = null; }
+        timerState = 'ready';
+        setTimerClass('ready');
+        timerDisp.textContent = '0.00';
+        playClick(true);
+      } else if ((stName === 'IDLE' || stName === 'HANDS_OFF') && (timerState === 'holding' || timerState === 'ready')) {
+        if (holdTimerId) { clearTimeout(holdTimerId); holdTimerId = null; }
+        timerState = 'idle';
+        setTimerClass('idle');
+      } else if (stName === 'RUNNING' && timerState !== 'running') {
+        if (holdTimerId) { clearTimeout(holdTimerId); holdTimerId = null; }
+        if (attackState.completedRun) prepareOrder();
+        timerState = 'running';
+        runStartTime = performance.now();
+        splitStartTime = runStartTime;
+        setTimerClass('running');
+        attackState.currentIndex = 0;
+        attackState.splits = [];
+        attackState.completedRun = false;
+        renderProgress();
+        timerLoop();
+      } else if (stName === 'STOPPED' && timerState === 'running') {
+        const finalTotal = Number.isFinite(ms) && ms > 0 ? ms : (performance.now() - runStartTime);
+        if (options.splits && attackState.currentIndex < attackState.order.length) {
+          const prevSum = attackState.splits.reduce((s, x) => s + x.time, 0);
+          const rem = Math.max(1, finalTotal - prevSum);
+          attackState.splits.push({ id: attackState.order[attackState.currentIndex], time: rem });
+        }
+        finishRun(finalTotal);
+      }
+    });
+
     this._cleanup = () => {
       cancelTimer();
+      offBtConnect();
+      offBtDisconnect();
+      offBtTimer();
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('keyup', onKeyUp);
       timerZone.removeEventListener('touchstart', onTouchStart);

@@ -331,6 +331,211 @@ async function runOptionalTests(record) {
   } catch {
     // Chưa tới giai đoạn C
   }
+
+  // 26, 27: Giao thức BLE GAN Smart Timer & QiYi Smart Timer
+  try {
+    const [{ parseGanTimerPacket }, qiyiMod] = await Promise.all([
+      import('../bluetooth/gan.js'),
+      import('../bluetooth/qiyi-timer.js')
+    ]);
+    const hexToBytes = (hx) => new Uint8Array(hx.match(/.{2}/g).map((b) => parseInt(b, 16)));
+    const bytesToHex = (u8) => Array.from(u8).map((b) => b.toString(16).padStart(2, '0')).join('');
+
+    const g1 = parseGanTimerPacket(hexToBytes('fe040106f84e'));
+    const g2 = parseGanTimerPacket(hexToBytes('fe0401011f3e'));
+    const g3 = parseGanTimerPacket(hexToBytes('fe0401035d1e'));
+    const g4 = parseGanTimerPacket(hexToBytes('fe080104000307031232'));
+    const g5 = parseGanTimerPacket(hexToBytes('fe0801040107a203ed7a'));
+    const gBad = parseGanTimerPacket(hexToBytes('fe0801040107a203ed7b'));
+
+    const ganOk =
+      g1?.state === 'HANDS_ON' &&
+      g2?.state === 'GET_SET' &&
+      g3?.state === 'RUNNING' &&
+      g4?.state === 'STOPPED' && g4?.timeMs === 3775 &&
+      g5?.state === 'STOPPED' && g5?.timeMs === 67930 &&
+      gBad === null;
+    record(26, 'BLE GAN Smart Timer / Halo (CRC16 & giải mã thực tế)', ganOk,
+      ganOk ? '3.775s & 1:07.930s PASS' : 'Lỗi giải mã khung GAN Timer');
+
+    const cands = qiyiMod.deriveQiYiTimerMacCandidates('QY-Adapter-2B0F');
+    const helloPayload = qiyiMod.buildQiYiTimerHelloPayload('CC:A8:00:00:2B:0F', { isV2: false });
+    const helloChunks = qiyiMod.encodeQiYiTimerPackets(1, 0, 0x0001, helloPayload);
+    const v2Payload = qiyiMod.buildQiYiTimerHelloPayload('CC:A1:00:00:BE:88', { isV2: true });
+    const ackChunks = qiyiMod.encodeQiYiTimerPackets(1, 0x25, 0x1003, new Uint8Array([0x00]));
+
+    const asm = new qiyiMod.QiYiChunkAssembler();
+    asm.pushChunk(hexToBytes('00214000e28be0c91827329cd81fe6515236cdef'));
+    const recEnv = asm.pushChunk(hexToBytes('01f95ccd58260cb44034a7803af9ce1bc4'));
+    const recMsg = qiyiMod.decodeQiYiTimerEnvelope(recEnv);
+
+    asm.pushChunk(hexToBytes('00214000cdfe1ddac8d48e37aa50c32b21201adf'));
+    const batEnv = asm.pushChunk(hexToBytes('015ca91b44eec93562f3e71b23736e9452'));
+    const batMsg = qiyiMod.decodeQiYiTimerEnvelope(batEnv);
+
+    const qiyiOk =
+      cands[0] === 'CC:A8:00:00:2B:0F' &&
+      v2Payload[5] === 36 && v2Payload[9] === 77 &&
+      bytesToHex(helloChunks[0]) === '00214000b184ec1dd45d0cc825b158664e350c03' &&
+      bytesToHex(helloChunks[1]) === '016a0ceffd6c1e69a5acc8efae448afc9b' &&
+      bytesToHex(ackChunks[0]) === '00114000f4005cf5ac3721381acb2ab47ad7ffa0' &&
+      recMsg?.events?.[0]?.type === 'RECORD' &&
+      recMsg?.events?.[0]?.timeMs === 5292 &&
+      batMsg?.events?.[0]?.type === 'BATTERY' &&
+      batMsg?.events?.[0]?.battery === 44;
+
+    record(27, 'BLE QiYi Smart Timer V1/V2 & Adapter (AES-128 + CRC16)', qiyiOk,
+      qiyiOk ? 'Hello + Record 5.292s + Pin 44% PASS' : 'Lỗi khung QiYi Smart Timer');
+
+    // 28. Kiểm thử kết nối GATT giả lập end-to-end cho AutoSmartTimer (GAN Halo + QiYi Adapter) & TimerEngine override
+    const origBt = navigator.bluetooth;
+    let e2eOk = false;
+    try {
+      const [{ bluetoothManager }, { TimerEngine }] = await Promise.all([
+        import('../bluetooth/manager.js'),
+        import('../timer/engine.js')
+      ]);
+
+      // 28a: Mock GAN Halo GATT
+      let ganNotifyCb = null;
+      const fakeGanChar = {
+        addEventListener: (ev, cb) => { if (ev === 'characteristicvaluechanged') ganNotifyCb = cb; },
+        removeEventListener: () => {},
+        startNotifications: async () => {},
+        stopNotifications: async () => {}
+      };
+      const fakeGanDevice = {
+        id: 'mock-gan-1',
+        name: 'GAN-STv4769',
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        gatt: {
+          connected: true,
+          connect: async function () {
+            return {
+              connected: true,
+              disconnect: () => {},
+              getPrimaryService: async () => ({
+                getCharacteristic: async (uuid) => {
+                  if (uuid.includes('fff5')) return fakeGanChar;
+                  throw new Error('no fff2');
+                }
+              })
+            };
+          },
+          disconnect: () => {}
+        }
+      };
+
+      Object.defineProperty(navigator, 'bluetooth', {
+        configurable: true,
+        value: { requestDevice: async () => fakeGanDevice }
+      });
+
+      const ganEvents = [];
+      const offGan = bluetoothManager.on('state', (s) => ganEvents.push(s));
+      await bluetoothManager.connectAdapter('smart-timer-auto');
+      const fireDv = (hx) => {
+        const b = hexToBytes(hx);
+        ganNotifyCb?.({ target: { value: new DataView(b.buffer) } });
+      };
+      fireDv('fe040106f84e');
+      fireDv('fe0401011f3e');
+      fireDv('fe0401035d1e');
+      fireDv('fe08010400045902138a');
+      fireDv('fe040107d95e');
+      offGan();
+      await bluetoothManager.disconnect();
+
+      // 28b: Mock QiYi Adapter GATT (0xFD50 handshake + record + ACK)
+      let qiyiNotifyCb = null;
+      const qiyiWrites = [];
+      const fakeQiyiWrite = {
+        properties: { write: true },
+        writeValueWithResponse: async (chunk) => {
+          qiyiWrites.push(bytesToHex(new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength)));
+          // Khi nhận xong chunk thứ 2 của Hello, phát lại gói ACK Hello từ đồng hồ
+          if (qiyiWrites.length === 2 && qiyiNotifyCb) {
+            const ack = hexToBytes('00114000edd7aba28c73b0fd20859088b0d81863');
+            setTimeout(() => qiyiNotifyCb({ target: { value: new DataView(ack.buffer) } }), 5);
+          }
+        }
+      };
+      const fakeQiyiNotify = {
+        addEventListener: (ev, cb) => { if (ev === 'characteristicvaluechanged') qiyiNotifyCb = cb; },
+        removeEventListener: () => {},
+        startNotifications: async () => {},
+        stopNotifications: async () => {}
+      };
+      const fakeQiyiDevice = {
+        id: 'mock-qiyi-1',
+        name: 'QY-Adapter-2B0F',
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        gatt: {
+          connected: true,
+          connect: async () => ({
+            connected: true,
+            disconnect: () => {},
+            getPrimaryService: async () => ({
+              getCharacteristic: async (uuid) => (uuid.startsWith('00000001') ? fakeQiyiWrite : fakeQiyiNotify)
+            })
+          }),
+          disconnect: () => {}
+        }
+      };
+
+      Object.defineProperty(navigator, 'bluetooth', {
+        configurable: true,
+        value: { requestDevice: async () => fakeQiyiDevice }
+      });
+
+      const qiyiStates = [];
+      const offQiyi = bluetoothManager.on('state', (s) => qiyiStates.push(s));
+      await bluetoothManager.connectAdapter('smart-timer-auto');
+      for (const hx of [
+        '0021400096f3070b0b522f47912916f1098898ae',
+        '01ab80d66005ae962098add04de3e51c77',
+        '00214000e28be0c91827329cd81fe6515236cdef',
+        '01f95ccd58260cb44034a7803af9ce1bc4',
+        '00214000ebaa63573a48987687a0ea5f894fd5ca',
+        '017a9d2a2e7f284b0a7998d7507e84f95b'
+      ]) {
+        const b = hexToBytes(hx);
+        qiyiNotifyCb?.({ target: { value: new DataView(b.buffer) } });
+      }
+      offQiyi();
+      await bluetoothManager.disconnect();
+
+      // 28c: Kiểm tra TimerEngine ưu tiên thời gian phần cứng chính xác đến ms
+      let shownDisplay = '';
+      const eng = new TimerEngine({
+        onDisplay: (txt) => { shownDisplay = txt; }
+      });
+      eng.setExternalPreviewState('holding');
+      eng.setExternalPreviewState('ready');
+      eng.startFromExternal();
+      const stopped = eng.stopFromExternal(5292, 'OK');
+      eng.dispose();
+
+      const ganStops = ganEvents.filter((x) => x.state === 'STOPPED');
+      const qiyiStops = qiyiStates.filter((x) => x.state === 'STOPPED');
+      e2eOk =
+        ganStops.length === 1 && ganStops[0].timeMs === 4601 &&
+        qiyiStops.length === 1 && qiyiStops[0].timeMs === 5292 &&
+        qiyiWrites.length === 3 && // 2 Hello chunks + 1 Record ACK chunk
+        stopped?.time === 5292 &&
+        (shownDisplay === '5.29' || shownDisplay === '5.292');
+    } finally {
+      if (origBt !== undefined) {
+        Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: origBt });
+      }
+    }
+    record(28, 'E2E Mock GATT Smart Timer (GAN + QiYi + Engine ms)', e2eOk,
+      e2eOk ? 'GAN 4.601s + QiYi 5.292s + ACK PASS' : 'Lỗi luồng GATT / Engine Smart Timer');
+  } catch (err) {
+    record(26, 'BLE Smart Timer Protocol', false, err?.message || String(err));
+  }
 }
 
 function checkOnlyULayer(cube) {
