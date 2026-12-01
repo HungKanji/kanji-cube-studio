@@ -1,5 +1,6 @@
 import { store, DEFAULT_SCHEME } from '../core/store.js';
 import { PRESET_GRADIENTS, PRESET_WALLPAPERS, saveMediaBlob, deleteMediaBlob, resizeImageToDataUrl } from '../core/media.js';
+import { openWallpaperStudioModal } from '../core/theme-picker.js';
 import { setBgMusicBlob, setBgMusicVolume, stopBgMusic, toggleBgMusic, isBgMusicPlaying } from '../core/audio.js';
 import { toast, confirmDialog } from '../core/ui.js';
 import { redeemPromoCode } from '../gamify/xp.js';
@@ -87,17 +88,27 @@ function renderBody(host, st, rerender) {
         </div>
 
         <div>
-          <h3>Hình nền (Ảnh / Video / Gradient)</h3>
-          <div style="margin-bottom:8px;">
-            <span class="muted" style="font-size:0.8rem;">Gradient tối giản:</span>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
-              ${PRESET_GRADIENTS.map((g) => `<button type="button" class="btn btn-sm" data-grad="${g.id}">${g.name}</button>`).join('')}
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <h3 style="margin:0;">Hình nền &amp; Chủ đề Đa sắc</h3>
+            <button id="openWpStudioBtn" type="button" class="btn-rainbow-pill">🎨 Mở Kho Hình Nền Đầy Đủ</button>
+          </div>
+          <div style="margin-bottom:12px;">
+            <span class="muted" style="font-size:0.8rem;">Kho Hình nền HD (${PRESET_WALLPAPERS.length} cảnh):</span>
+            <div class="wp-thumb-grid" style="margin-top:6px;">
+              ${PRESET_WALLPAPERS.map((w) => `
+                <button type="button" class="wp-thumb-card ${st.wallpaperType === 'preset' && st.wallpaperValue === w.id ? 'active' : ''}" data-wp="${w.id}">
+                  <div class="wp-thumb-img" style="height:68px;background-image:url('${w.path}');">
+                    <span class="wp-thumb-tag">${w.tag}</span>
+                  </div>
+                  <div class="wp-thumb-title">${w.name}</div>
+                </button>
+              `).join('')}
             </div>
           </div>
-          <div style="margin-bottom:10px;">
-            <span class="muted" style="font-size:0.8rem;">Ảnh nền HùngKanji:</span>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
-              ${PRESET_WALLPAPERS.map((w) => `<button type="button" class="btn btn-sm" data-wp="${w.id}">${w.name}</button>`).join('')}
+          <div style="margin-bottom:12px;">
+            <span class="muted" style="font-size:0.8rem;">Nền Chuyển màu Đa sắc (${PRESET_GRADIENTS.length} mẫu):</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+              ${PRESET_GRADIENTS.map((g) => `<button type="button" class="btn btn-sm" data-grad="${g.id}">${g.name}</button>`).join('')}
             </div>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;">
@@ -141,11 +152,18 @@ function renderBody(host, st, rerender) {
       store.update({ cubeScheme: { ...DEFAULT_SCHEME } });
       rerender();
     });
+    host.querySelector('#openWpStudioBtn')?.addEventListener('click', () => openWallpaperStudioModal());
     host.querySelectorAll('[data-grad]').forEach((b) => {
-      b.addEventListener('click', () => store.update({ wallpaperType: 'gradient', wallpaperValue: b.getAttribute('data-grad') }));
+      b.addEventListener('click', () => {
+        store.update({ wallpaperType: 'gradient', wallpaperValue: b.getAttribute('data-grad'), userPickedWallpaper: true });
+        rerender();
+      });
     });
     host.querySelectorAll('[data-wp]').forEach((b) => {
-      b.addEventListener('click', () => store.update({ wallpaperType: 'preset', wallpaperValue: b.getAttribute('data-wp') }));
+      b.addEventListener('click', () => {
+        store.update({ wallpaperType: 'preset', wallpaperValue: b.getAttribute('data-wp'), userPickedWallpaper: true });
+        rerender();
+      });
     });
     host.querySelector('#setWpQuality').addEventListener('change', (e) => store.update({ wallpaperQuality: e.target.value }));
     host.querySelector('#applyWpUrlBtn').addEventListener('click', () => {

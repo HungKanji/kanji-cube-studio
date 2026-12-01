@@ -7,33 +7,36 @@
 
 :root {
   --bg-base: #0d1424;
-  --surface: rgba(23, 33, 54, 0.74);
-  --surface-2: rgba(35, 49, 78, 0.78);
-  --surface-3: rgba(47, 65, 102, 0.55);
-  --surface-solid: #162036;
-  --border: rgba(148, 163, 184, 0.16);
-  --border-strong: rgba(148, 163, 184, 0.28);
-  --text: #f1f5f9;
-  --muted: #94a3b8;
+  --card-alpha: 0.60;
+  --bg-dim: 0.30;
+  --surface: rgba(16, 23, 42, var(--card-alpha));
+  --surface-2: rgba(28, 40, 68, 0.72);
+  --surface-3: rgba(45, 62, 100, 0.58);
+  --surface-solid: #151e34;
+  --border: rgba(255, 255, 255, 0.16);
+  --border-strong: rgba(255, 255, 255, 0.30);
+  --text: #f8fafc;
+  --muted: #cbd5e1;
 
-  /* Bảng màu đa sắc thái phân vùng chức năng (dịu mắt, có chiều sâu) */
-  --accent: #38bdf8;
-  --accent-2: #818cf8;
-  --cyan: #38bdf8;
-  --violet: #a78bfa;
-  --coral: #fb7185;
+  /* Bảng màu đa sắc thái rực rỡ */
+  --accent: #00e5ff;
+  --accent-2: #a855f7;
+  --btn-grad: linear-gradient(135deg, #00d2ff 0%, #7a5cff 52%, #ff3d9a 100%);
+  --cyan: #00e5ff;
+  --violet: #c084fc;
+  --coral: #ff5c8a;
   --orange: #fb923c;
   --emerald: #34d399;
   --gold: #fbbf24;
   --blue: #60a5fa;
 
   --green: #34d399;
-  --red: #fb7185;
+  --red: #ff5c8a;
   --amber: #fbbf24;
 
   --glass-blur: 16px;
   --radius: 18px;
-  --card-shadow: 0 12px 32px rgba(5, 10, 24, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --card-shadow: 0 14px 36px rgba(4, 8, 22, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
   --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --timer-font: 'DSEG7', var(--mono);
@@ -42,27 +45,15 @@
 
 body.theme-light {
   --bg-base: #f1f5f9;
-  --surface: rgba(255, 255, 255, 0.86);
-  --surface-2: rgba(241, 245, 249, 0.95);
-  --surface-3: rgba(226, 232, 240, 0.75);
+  --surface: rgba(255, 255, 255, var(--card-alpha));
+  --surface-2: rgba(255, 255, 255, 0.85);
+  --surface-3: rgba(226, 232, 240, 0.78);
   --surface-solid: #ffffff;
-  --border: rgba(15, 23, 42, 0.10);
-  --border-strong: rgba(15, 23, 42, 0.18);
+  --border: rgba(15, 23, 42, 0.11);
+  --border-strong: rgba(15, 23, 42, 0.22);
   --text: #0f172a;
-  --muted: #64748b;
-  --accent: #0284c7;
-  --accent-2: #6366f1;
-  --cyan: #0284c7;
-  --violet: #7c3aed;
-  --coral: #e11d48;
-  --orange: #ea580c;
-  --emerald: #059669;
-  --gold: #d97706;
-  --blue: #2563eb;
-  --green: #059669;
-  --red: #e11d48;
-  --amber: #d97706;
-  --card-shadow: 0 10px 28px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --muted: #475569;
+  --card-shadow: 0 10px 28px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
 
 body.theme-tet {
@@ -137,12 +128,57 @@ body.theme-tet .bg-layer {
   position: fixed;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(180deg, rgba(11, 17, 32, 0.25) 0%, rgba(11, 17, 32, 0.52) 100%);
+  background: rgba(6, 10, 22, var(--bg-dim));
   pointer-events: none;
+  transition: background 0.25s;
 }
 
 body.theme-light .bg-overlay {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, rgba(241, 245, 249, 0.55) 100%);
+  background: rgba(255, 255, 255, calc(var(--bg-dim) * 0.65));
+}
+
+/* Hạt chuyển động nền đa sắc (Đom đóm / Anh đào / Neon / Tuyết) */
+.bg-particles-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.bg-particle {
+  position: absolute;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.bg-particle.firefly {
+  border-radius: 50%;
+  animation: fireflyDrift linear infinite;
+}
+
+.bg-particle.neon-dot {
+  border-radius: 999px;
+  animation: neonRise linear infinite;
+}
+
+.bg-particle.sakura-leaf,
+.bg-particle.snow-flake {
+  animation: tetFall linear infinite;
+}
+
+@keyframes fireflyDrift {
+  0% { transform: translate(0, 0) scale(0.8); opacity: 0.15; }
+  35% { opacity: 0.92; }
+  70% { transform: translate(28px, -65px) scale(1.25); opacity: 0.78; }
+  100% { transform: translate(-18px, -130px) scale(0.7); opacity: 0; }
+}
+
+@keyframes neonRise {
+  0% { transform: translateY(105vh) scaleY(0.8); opacity: 0; }
+  20% { opacity: 0.85; }
+  85% { opacity: 0.75; }
+  100% { transform: translateY(-10vh) scaleY(1.3); opacity: 0; }
 }
 
 a { color: var(--accent); text-decoration: none; }

@@ -2,7 +2,8 @@ import { registerRoute, initRouter } from './core/router.js';
 import { store } from './core/store.js';
 import { t } from './core/i18n.js';
 import { bus } from './core/bus.js';
-import { PRESET_GRADIENTS, PRESET_WALLPAPERS, getMediaBlob } from './core/media.js';
+import { PRESET_GRADIENTS, PRESET_WALLPAPERS, COLOR_THEMES, getMediaBlob } from './core/media.js';
+import { openWallpaperStudioModal } from './core/theme-picker.js';
 import { toggleBgMusic, setBgMusicBlob, isBgMusicPlaying } from './core/audio.js';
 import { initGamifyHooks } from './gamify/achievements.js';
 import { initMissionHooks } from './gamify/missions.js';
@@ -149,6 +150,61 @@ function renderTetPetals(enabled) {
   }
 }
 
+let activeParticleType = null;
+
+function renderBgParticles(type) {
+  const host = document.getElementById('bgParticlesLayer');
+  if (!host) return;
+  const mode = type || 'none';
+  if (mode === activeParticleType) return;
+  activeParticleType = mode;
+
+  if (mode === 'none') {
+    host.innerHTML = '';
+    return;
+  }
+
+  const colors = ['#00e5ff', '#ff47ab', '#a855f7', '#fbbf24', '#34d399'];
+  const items = [];
+  if (mode === 'fireflies') {
+    for (let i = 0; i < 24; i++) {
+      const left = (i * 4.3 + 3) % 98;
+      const top = 25 + ((i * 17) % 72);
+      const sz = 4 + (i % 5) * 2;
+      const dur = 6 + (i % 6) * 1.6;
+      const delay = -(i * 0.7);
+      const col = colors[i % colors.length];
+      items.push(`<span class="bg-particle firefly" style="left:${left}%;top:${top}%;width:${sz}px;height:${sz}px;background:${col};box-shadow:0 0 ${sz * 3}px ${col};animation-duration:${dur}s;animation-delay:${delay}s;"></span>`);
+    }
+  } else if (mode === 'neon') {
+    for (let i = 0; i < 20; i++) {
+      const left = (i * 5.1 + 2) % 98;
+      const w = 2 + (i % 2);
+      const h = 14 + (i % 4) * 8;
+      const dur = 5 + (i % 5) * 1.4;
+      const delay = -(i * 0.8);
+      const col = colors[i % 3];
+      items.push(`<span class="bg-particle neon-dot" style="left:${left}%;width:${w}px;height:${h}px;background:${col};box-shadow:0 0 12px ${col};animation-duration:${dur}s;animation-delay:${delay}s;"></span>`);
+    }
+  } else if (mode === 'sakura') {
+    for (let i = 0; i < 20; i++) {
+      const left = (i * 5.2) % 100;
+      const dur = 7 + (i % 6) * 1.5;
+      const delay = -(i * 0.9);
+      items.push(`<span class="bg-particle sakura-leaf" style="top:-28px;left:${left}%;font-size:${13 + (i % 5) * 2}px;animation-duration:${dur}s;animation-delay:${delay}s;">🌸</span>`);
+    }
+  } else if (mode === 'snow') {
+    for (let i = 0; i < 24; i++) {
+      const left = (i * 4.2) % 100;
+      const dur = 7 + (i % 5) * 1.6;
+      const delay = -(i * 0.8);
+      const sz = 4 + (i % 4) * 2;
+      items.push(`<span class="bg-particle snow-flake" style="top:-20px;left:${left}%;width:${sz}px;height:${sz}px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff;animation-duration:${dur}s;animation-delay:${delay}s;"></span>`);
+    }
+  }
+  host.innerHTML = items.join('');
+}
+
 async function applyAppearance(st) {
   const mode = st.themeMode || 'dark';
   const isLight = mode === 'light' || (mode === 'system' && sysLightQuery?.matches);
@@ -160,11 +216,22 @@ async function applyAppearance(st) {
   const tetBtn = document.getElementById('tetToggleBtn');
   if (tetBtn) tetBtn.classList.toggle('hidden', !isTet);
   renderTetPetals(isTet && st.tetEffects !== false);
+  renderBgParticles(isTet ? 'none' : (st.bgParticles || 'fireflies'));
 
+  const ct = COLOR_THEMES.find((c) => c.id === st.colorPreset) || COLOR_THEMES[0];
   const root = document.documentElement.style;
-  const userAccent = st.accentColor && st.accentColor !== '#00e5a3' ? st.accentColor : '#38bdf8';
-  root.setProperty('--accent', isTet ? '#ffd500' : (isLight ? '#0284c7' : userAccent));
+  const acc1 = isTet ? '#ffd500' : (st.accentColor || ct.accent);
+  const acc2 = isTet ? '#ff4d4f' : (st.accentColor2 || ct.accent2);
+  const btnGrad = isTet
+    ? 'linear-gradient(135deg, #ffd500, #ff4d4f)'
+    : (st.colorPreset ? ct.btnGrad : `linear-gradient(135deg, ${acc1}, ${acc2})`);
+
+  root.setProperty('--accent', acc1);
+  root.setProperty('--accent-2', acc2);
+  root.setProperty('--btn-grad', btnGrad);
   root.setProperty('--glass-blur', `${st.glassBlur ?? 16}px`);
+  root.setProperty('--card-alpha', String(Math.max(0.30, Math.min(0.95, (st.cardOpacity ?? 60) / 100))));
+  root.setProperty('--bg-dim', String(Math.max(0, Math.min(0.85, (st.bgDim ?? 30) / 100))));
   root.setProperty('--timer-scale', String((st.timerSize || 100) / 100));
   const fontMap = {
     dseg7: "'DSEG7', var(--mono)",
@@ -176,7 +243,7 @@ async function applyAppearance(st) {
   const themeBtn = document.getElementById('themeQuickBtn');
   if (themeBtn) {
     themeBtn.textContent = isLight ? '☀️' : '🌙';
-    themeBtn.title = isLight ? 'Chuyển sang giao diện Tối dịu mắt' : 'Chuyển sang giao diện Sáng';
+    themeBtn.title = isLight ? 'Chuyển sang giao diện Kính Tối' : 'Chuyển sang giao diện Kính Sáng';
   }
 
   const bgLayer = document.getElementById('bgLayer');
@@ -191,7 +258,7 @@ async function applyAppearance(st) {
   bgVideo.classList.add('hidden');
   bgVideo.removeAttribute('src');
 
-  if (isTet || isLight) {
+  if (isTet) {
     bgLayer.style.background = '';
     return;
   }
@@ -258,6 +325,11 @@ function initSystemBadges() {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
       else document.exitFullscreen?.().catch(() => {});
     });
+  }
+
+  const wpQuickBtn = document.getElementById('wallpaperQuickBtn');
+  if (wpQuickBtn) {
+    wpQuickBtn.addEventListener('click', () => openWallpaperStudioModal());
   }
 
   const themeBtn = document.getElementById('themeQuickBtn');

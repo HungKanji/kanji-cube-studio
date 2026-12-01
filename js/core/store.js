@@ -16,10 +16,16 @@ export const DEFAULT_STATE = {
   themeMode: 'dark', // 'dark' | 'light' | 'system' | 'tet'
   tetEffects: true,
   tourDone: false,
-  accentColor: '#00e5a3',
-  glassBlur: 14,
-  wallpaperType: 'gradient', // 'gradient' | 'preset' | 'url' | 'custom-image' | 'custom-video'
-  wallpaperValue: 'obsidian-cyan',
+  colorPreset: 'prism-cyber',
+  accentColor: '#00e5ff',
+  accentColor2: '#a855f7',
+  glassBlur: 16,
+  cardOpacity: 60, // 35..92 (%)
+  bgDim: 30, // 0..80 (%)
+  bgParticles: 'fireflies', // 'none' | 'fireflies' | 'sakura' | 'neon' | 'snow'
+  userPickedWallpaper: false,
+  wallpaperType: 'preset', // 'gradient' | 'preset' | 'url' | 'custom-image' | 'custom-video'
+  wallpaperValue: 'floating-aincrad',
   wallpaperQuality: '4K',
   timerFont: 'dseg7', // 'dseg7' | 'mono' | 'sans'
   timerSize: 100, // %
@@ -116,6 +122,18 @@ function loadInitial() {
     if (parsed && parsed.profile && parsed.profile.bio && !parsed.profile.motto) {
       parsed.profile.motto = parsed.profile.bio;
       delete parsed.profile.bio;
+      migrated = true;
+    }
+    // Nâng cấp mặc định sang hình nền HD rực rỡ cho người dùng chưa từng tự đổi nền
+    if (parsed && !parsed.userPickedWallpaper && parsed.wallpaperType === 'gradient' && parsed.wallpaperValue === 'obsidian-cyan') {
+      parsed.wallpaperType = 'preset';
+      parsed.wallpaperValue = 'floating-aincrad';
+      parsed.colorPreset = 'prism-cyber';
+      parsed.accentColor = '#00e5ff';
+      parsed.accentColor2 = '#a855f7';
+      parsed.bgDim = 30;
+      parsed.cardOpacity = 60;
+      parsed.bgParticles = 'fireflies';
       migrated = true;
     }
     const merged = deepMerge(structuredClone(DEFAULT_STATE), parsed);
