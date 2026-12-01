@@ -38,42 +38,77 @@ registerRoute('/join/:code', () => import('./pages/invite.js'));
 registerRoute('/selftest', () => import('./pages/selftest.js'));
 registerRoute('/about', () => import('./pages/about.js'));
 
-const TOP_LINKS = [
-  { path: '/home', label: 'Sảnh chính', key: 'nav.home' },
-  { path: '/timer', label: 'Bấm giờ', key: 'nav.timer' },
-  { path: '/algs', label: 'Công thức', key: 'nav.algs' },
-  { path: '/trainers', label: 'Luyện tập', key: 'nav.trainers' },
-  { path: '/cross', label: 'Cross Lab' },
-  { path: '/puzzles', label: '2×2–5×5' },
-  { path: '/pyraminx', label: 'Pyraminx' },
-  { path: '/studio', label: 'Rubik 3D', key: 'nav.studio' },
-  { path: '/solver', label: 'Giải Cube', key: 'nav.solver' },
-  { path: '/bot', label: 'Bot 3D', key: 'nav.bot' },
-  { path: '/arena', label: 'Đạo trường', key: 'nav.arena' }
+const PRIMARY_TOP_LINKS = [
+  { path: '/home', icon: '🏠', label: 'Sảnh', key: 'nav.home' },
+  { path: '/timer', icon: '⏱', label: 'Bấm giờ', key: 'nav.timer' },
+  { path: '/trainers', icon: '🎯', label: 'Luyện tập', key: 'nav.trainers' },
+  { path: '/algs', icon: '📘', label: 'Công thức', key: 'nav.algs' },
+  { path: '/solver', icon: '🧠', label: 'Giải Cube', key: 'nav.solver' },
+  { path: '/arena', icon: '⚔', label: 'Đạo trường', key: 'nav.arena' }
+];
+
+const MORE_TOP_LINKS = [
+  { path: '/cross', icon: '➕', label: 'Cross Lab', sub: 'X-Cross & 6 hướng màu', color: 'var(--violet)' },
+  { path: '/studio', icon: '🧊', label: 'Rubik 3D Studio', sub: 'Mô phỏng 2×2 – 7×7', color: 'var(--emerald)' },
+  { path: '/puzzles', icon: '🧩', label: '2×2 · 4×4 · 5×5', sub: 'Ortega, CLL, Yau, Hoya', color: 'var(--cyan)' },
+  { path: '/pyraminx', icon: '🔺', label: 'Pyraminx Lab', sub: 'L4E & Giải tối ưu', color: 'var(--coral)' },
+  { path: '/bot', icon: '🪵', label: 'Đấu tập Bot 3D', sub: 'Mộc Kiếm → Hắc Kiếm', color: 'var(--gold)' },
+  { path: '/course', icon: '🧭', label: 'Khoá học 7 Bước', sub: 'Tương tác 3D người mới', color: 'var(--emerald)' },
+  { path: '/stats', icon: '📊', label: 'Thống kê & Heatmap', sub: 'Biểu đồ, Ao100, csTimer', color: 'var(--blue)' },
+  { path: '/rank', icon: '⛩', label: 'Đẳng cấp Kiếm đạo', sub: '6 Kyū → Kiếm Thánh', color: 'var(--gold)' },
+  { path: '/coach', icon: '🤖', label: 'Coach AI', sub: 'Phân tích điểm yếu', color: 'var(--violet)' },
+  { path: '/feedback', icon: '💬', label: 'Góp ý & Engine', sub: 'Phản hồi & Kiến trúc', color: 'var(--cyan)' }
 ];
 
 const DOCK_LINKS = [
   { path: '/home', icon: '🏠', label: 'Sảnh', key: 'nav.home' },
   { path: '/timer', icon: '⏱', label: 'Timer', key: 'nav.timer' },
+  { path: '/trainers', icon: '🎯', label: 'Luyện tập', key: 'nav.trainers' },
   { path: '/algs', icon: '📘', label: 'Công thức', key: 'nav.algs' },
-  { path: '/cross', icon: '➕', label: 'Cross Lab' },
-  { path: '/stats', icon: '📊', label: 'Thống kê', key: 'nav.stats' },
-  { path: '/rank', icon: '⛩', label: 'Đẳng cấp', key: 'nav.rank' },
-  { path: '/course', icon: '🧭', label: 'Khoá học' },
-  { path: '/coach', icon: '🤖', label: 'Coach AI', key: 'nav.coach' },
-  { path: '/feedback', icon: '💬', label: 'Góp ý', key: 'nav.feedback' }
+  { path: '/stats', icon: '📊', label: 'Thống kê', key: 'nav.stats' }
 ];
 
-function renderNav(activePath = '/home') {
+let currentRoutePath = '/home';
+
+function renderNav(activePath = currentRoutePath) {
+  currentRoutePath = activePath;
   const topNav = document.getElementById('topbarNav');
   const dock = document.getElementById('bottomDock');
   const lang = store.get().lang || 'vi';
   const textOf = (l) => (lang === 'en' && l.key ? t(l.key) : l.label);
 
   if (topNav) {
-    topNav.innerHTML = TOP_LINKS.map((l) =>
-      `<a class="nav-pill ${activePath === l.path ? 'active' : ''}" href="#${l.path}">${textOf(l)}</a>`
+    const activeMore = MORE_TOP_LINKS.find((m) => m.path === activePath);
+    const primaryHtml = PRIMARY_TOP_LINKS.map((l) =>
+      `<a class="nav-pill ${activePath === l.path ? 'active' : ''}" href="#${l.path}"><span>${l.icon}</span><span>${textOf(l)}</span></a>`
     ).join('');
+
+    const moreHtml = `
+      <details class="nav-more-wrap" id="navMoreDetails">
+        <summary class="nav-pill ${activeMore ? 'active' : ''}">
+          <span>✦</span>
+          <span>${activeMore ? activeMore.label : 'Mở rộng'}</span>
+          <span style="font-size:0.7rem;opacity:0.8;">▾</span>
+        </summary>
+        <div class="nav-more-popover">
+          ${MORE_TOP_LINKS.map((m) => `
+            <a class="nav-more-item ${activePath === m.path ? 'active' : ''}" href="#${m.path}">
+              <span class="nav-more-icon" style="color:${m.color};background:color-mix(in srgb, ${m.color} 15%, transparent);">${m.icon}</span>
+              <span style="min-width:0;">
+                <div style="font-weight:700;font-size:0.84rem;line-height:1.2;">${m.label}</div>
+                <div class="muted" style="font-size:0.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.sub}</div>
+              </span>
+            </a>
+          `).join('')}
+        </div>
+      </details>
+    `;
+
+    topNav.innerHTML = primaryHtml + moreHtml;
+    const moreEl = topNav.querySelector('#navMoreDetails');
+    moreEl?.querySelectorAll('a').forEach((a) => {
+      a.addEventListener('click', () => { moreEl.open = false; });
+    });
   }
   if (dock) {
     dock.innerHTML = DOCK_LINKS.map((l) =>
@@ -81,6 +116,13 @@ function renderNav(activePath = '/home') {
     ).join('');
   }
 }
+
+document.addEventListener('click', (e) => {
+  const moreEl = document.getElementById('navMoreDetails');
+  if (moreEl?.open && !moreEl.contains(e.target)) {
+    moreEl.open = false;
+  }
+});
 
 let customBgObjUrl = null;
 const sysLightQuery = window.matchMedia?.('(prefers-color-scheme: light)');
@@ -120,8 +162,9 @@ async function applyAppearance(st) {
   renderTetPetals(isTet && st.tetEffects !== false);
 
   const root = document.documentElement.style;
-  root.setProperty('--accent', isTet ? '#ffd500' : (st.accentColor || '#00e5a3'));
-  root.setProperty('--glass-blur', `${st.glassBlur ?? 14}px`);
+  const userAccent = st.accentColor && st.accentColor !== '#00e5a3' ? st.accentColor : '#38bdf8';
+  root.setProperty('--accent', isTet ? '#ffd500' : (isLight ? '#0284c7' : userAccent));
+  root.setProperty('--glass-blur', `${st.glassBlur ?? 16}px`);
   root.setProperty('--timer-scale', String((st.timerSize || 100) / 100));
   const fontMap = {
     dseg7: "'DSEG7', var(--mono)",
@@ -129,6 +172,12 @@ async function applyAppearance(st) {
     sans: 'var(--sans)'
   };
   root.setProperty('--timer-font', fontMap[st.timerFont] || fontMap.dseg7);
+
+  const themeBtn = document.getElementById('themeQuickBtn');
+  if (themeBtn) {
+    themeBtn.textContent = isLight ? '☀️' : '🌙';
+    themeBtn.title = isLight ? 'Chuyển sang giao diện Tối dịu mắt' : 'Chuyển sang giao diện Sáng';
+  }
 
   const bgLayer = document.getElementById('bgLayer');
   const bgVideo = document.getElementById('bgVideo');
@@ -142,7 +191,7 @@ async function applyAppearance(st) {
   bgVideo.classList.add('hidden');
   bgVideo.removeAttribute('src');
 
-  if (isTet) {
+  if (isTet || isLight) {
     bgLayer.style.background = '';
     return;
   }
@@ -208,6 +257,15 @@ function initSystemBadges() {
     fsBtn.addEventListener('click', () => {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
       else document.exitFullscreen?.().catch(() => {});
+    });
+  }
+
+  const themeBtn = document.getElementById('themeQuickBtn');
+  if (themeBtn) {
+    themeBtn.addEventListener('click', () => {
+      const cur = store.get().themeMode || 'dark';
+      const next = cur === 'light' ? 'dark' : 'light';
+      store.update({ themeMode: next });
     });
   }
 

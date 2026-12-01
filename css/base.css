@@ -6,44 +6,74 @@
 }
 
 :root {
-  --bg-base: #070b12;
-  --surface: rgba(16, 22, 34, 0.78);
-  --surface-2: rgba(26, 35, 52, 0.85);
-  --surface-solid: #111827;
-  --border: rgba(255, 255, 255, 0.11);
-  --text: #eef4fb;
-  --muted: #93a3b8;
-  --accent: #00e5a3;
-  --accent-2: #00b8ff;
-  --green: #3fb950;
-  --red: #f85149;
-  --amber: #f0b429;
-  --glass-blur: 14px;
-  --radius: 14px;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --bg-base: #0d1424;
+  --surface: rgba(23, 33, 54, 0.74);
+  --surface-2: rgba(35, 49, 78, 0.78);
+  --surface-3: rgba(47, 65, 102, 0.55);
+  --surface-solid: #162036;
+  --border: rgba(148, 163, 184, 0.16);
+  --border-strong: rgba(148, 163, 184, 0.28);
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+
+  /* Bảng màu đa sắc thái phân vùng chức năng (dịu mắt, có chiều sâu) */
+  --accent: #38bdf8;
+  --accent-2: #818cf8;
+  --cyan: #38bdf8;
+  --violet: #a78bfa;
+  --coral: #fb7185;
+  --orange: #fb923c;
+  --emerald: #34d399;
+  --gold: #fbbf24;
+  --blue: #60a5fa;
+
+  --green: #34d399;
+  --red: #fb7185;
+  --amber: #fbbf24;
+
+  --glass-blur: 16px;
+  --radius: 18px;
+  --card-shadow: 0 12px 32px rgba(5, 10, 24, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+  --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --timer-font: 'DSEG7', var(--mono);
   --timer-scale: 1;
 }
 
 body.theme-light {
-  --bg-base: #edf2f7;
-  --surface: rgba(255, 255, 255, 0.84);
-  --surface-2: rgba(241, 245, 249, 0.92);
+  --bg-base: #f1f5f9;
+  --surface: rgba(255, 255, 255, 0.86);
+  --surface-2: rgba(241, 245, 249, 0.95);
+  --surface-3: rgba(226, 232, 240, 0.75);
   --surface-solid: #ffffff;
-  --border: rgba(15, 23, 42, 0.12);
+  --border: rgba(15, 23, 42, 0.10);
+  --border-strong: rgba(15, 23, 42, 0.18);
   --text: #0f172a;
-  --muted: #475569;
+  --muted: #64748b;
+  --accent: #0284c7;
+  --accent-2: #6366f1;
+  --cyan: #0284c7;
+  --violet: #7c3aed;
+  --coral: #e11d48;
+  --orange: #ea580c;
+  --emerald: #059669;
+  --gold: #d97706;
+  --blue: #2563eb;
+  --green: #059669;
+  --red: #e11d48;
+  --amber: #d97706;
+  --card-shadow: 0 10px 28px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
 body.theme-tet {
-  --bg-base: #1a070b;
-  --surface: rgba(42, 12, 18, 0.82);
-  --surface-2: rgba(66, 18, 26, 0.88);
-  --surface-solid: #280a10;
-  --border: rgba(255, 213, 0, 0.24);
+  --bg-base: #1c080d;
+  --surface: rgba(46, 14, 21, 0.80);
+  --surface-2: rgba(70, 21, 30, 0.84);
+  --surface-3: rgba(92, 28, 39, 0.65);
+  --surface-solid: #2b0c13;
+  --border: rgba(255, 213, 0, 0.22);
   --accent: #ffd500;
-  --accent-2: #ff4d4f;
+  --accent-2: #ff6b6b;
 }
 
 * { box-sizing: border-box; }
@@ -56,7 +86,8 @@ html, body {
   background: var(--bg-base);
   color: var(--text);
   font-family: var(--sans);
-  line-height: 1.45;
+  line-height: 1.55;
+  letter-spacing: -0.005em;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -68,15 +99,28 @@ html, body {
   position: fixed;
   inset: 0;
   z-index: -2;
-  background: radial-gradient(circle at 20% 20%, rgba(0, 229, 163, 0.18), transparent 45%),
-              radial-gradient(circle at 80% 10%, rgba(0, 180, 255, 0.16), transparent 42%), #070b12;
+  background:
+    radial-gradient(circle at 14% 16%, rgba(56, 189, 248, 0.16), transparent 44%),
+    radial-gradient(circle at 86% 14%, rgba(167, 139, 250, 0.15), transparent 44%),
+    radial-gradient(circle at 50% 88%, rgba(52, 211, 153, 0.10), transparent 48%),
+    linear-gradient(180deg, #0f172a 0%, #0b1120 100%);
   background-size: cover;
   background-position: center;
 }
 
+body.theme-light .bg-layer {
+  background:
+    radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.15), transparent 45%),
+    radial-gradient(circle at 85% 12%, rgba(167, 139, 250, 0.14), transparent 45%),
+    radial-gradient(circle at 50% 90%, rgba(52, 211, 153, 0.10), transparent 48%),
+    linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%) !important;
+}
+
 body.theme-tet .bg-layer {
-  background: radial-gradient(circle at 20% 20%, rgba(255, 213, 0, 0.18), transparent 45%),
-              radial-gradient(circle at 80% 15%, rgba(255, 77, 79, 0.24), transparent 50%), #1a070b !important;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(255, 213, 0, 0.18), transparent 45%),
+    radial-gradient(circle at 80% 15%, rgba(255, 77, 79, 0.24), transparent 50%),
+    #1c080d !important;
 }
 
 .bg-video {
@@ -93,16 +137,22 @@ body.theme-tet .bg-layer {
   position: fixed;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(180deg, rgba(6, 10, 18, 0.45) 0%, rgba(6, 10, 18, 0.72) 100%);
+  background: linear-gradient(180deg, rgba(11, 17, 32, 0.25) 0%, rgba(11, 17, 32, 0.52) 100%);
   pointer-events: none;
 }
 
 body.theme-light .bg-overlay {
-  background: linear-gradient(180deg, rgba(248, 250, 252, 0.55) 0%, rgba(241, 245, 249, 0.75) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, rgba(241, 245, 249, 0.55) 100%);
 }
 
 a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
+a:hover { text-decoration: none; }
+
+/* Thanh cuộn mảnh gọn */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.24); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.42); }
 
 /* Hoa mai/đào Tết */
 .tet-overlay {
@@ -132,7 +182,7 @@ a:hover { text-decoration: underline; }
   position: fixed;
   inset: 0;
   z-index: 150;
-  background: rgba(3, 6, 12, 0.65);
+  background: rgba(6, 10, 20, 0.65);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -144,14 +194,14 @@ a:hover { text-decoration: underline; }
   width: 100%;
   background: var(--surface-solid);
   border: 2px solid var(--accent);
-  border-radius: 16px;
-  padding: 16px 18px;
-  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.65);
+  border-radius: 18px;
+  padding: 18px 20px;
+  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.55);
 }
 
 .tour-highlight {
   position: relative;
   z-index: 151;
   box-shadow: 0 0 0 3px var(--accent), 0 0 18px var(--accent);
-  border-radius: 10px;
+  border-radius: 12px;
 }

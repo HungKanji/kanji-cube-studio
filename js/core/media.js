@@ -1,10 +1,10 @@
 import { db } from './db.js';
 
 export const PRESET_GRADIENTS = [
-  { id: 'obsidian-cyan', name: 'Obsidian Cyan', css: 'radial-gradient(circle at 20% 20%, rgba(0, 229, 163, 0.18), transparent 45%), radial-gradient(circle at 80% 10%, rgba(0, 180, 255, 0.16), transparent 42%), #070b12' },
-  { id: 'sao-night', name: 'Cyber Night', css: 'radial-gradient(circle at 75% 25%, rgba(56, 189, 248, 0.2), transparent 50%), radial-gradient(circle at 20% 80%, rgba(168, 85, 247, 0.16), transparent 45%), #06080f' },
-  { id: 'crimson-katana', name: 'Crimson Edge', css: 'radial-gradient(circle at 30% 20%, rgba(244, 63, 94, 0.2), transparent 45%), radial-gradient(circle at 80% 75%, rgba(14, 165, 233, 0.14), transparent 50%), #09070d' },
-  { id: 'pure-minimal', name: 'Tối giản đơn sắc', css: 'linear-gradient(160deg, #0b0f17 0%, #05070b 100%)' }
+  { id: 'obsidian-cyan', name: 'Aurora Slate (Dịu mắt)', css: 'radial-gradient(circle at 14% 16%, rgba(56, 189, 248, 0.17), transparent 44%), radial-gradient(circle at 86% 14%, rgba(167, 139, 250, 0.16), transparent 44%), radial-gradient(circle at 50% 88%, rgba(52, 211, 153, 0.11), transparent 48%), linear-gradient(180deg, #0f172a 0%, #0b1120 100%)' },
+  { id: 'sao-night', name: 'Indigo Twilight', css: 'radial-gradient(circle at 75% 22%, rgba(99, 102, 241, 0.22), transparent 48%), radial-gradient(circle at 20% 78%, rgba(236, 72, 153, 0.14), transparent 46%), linear-gradient(180deg, #11162b 0%, #090d1a 100%)' },
+  { id: 'crimson-katana', name: 'Sunset Katana', css: 'radial-gradient(circle at 24% 18%, rgba(251, 113, 133, 0.18), transparent 45%), radial-gradient(circle at 82% 72%, rgba(56, 189, 248, 0.15), transparent 48%), linear-gradient(180deg, #161122 0%, #0b0d18 100%)' },
+  { id: 'pure-minimal', name: 'Tối giản êm dịu', css: 'linear-gradient(160deg, #131c31 0%, #0c1222 100%)' }
 ];
 
 export const PRESET_WALLPAPERS = [

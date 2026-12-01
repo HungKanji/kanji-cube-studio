@@ -788,6 +788,7 @@ export default {
       eventHasInspection: getEvent(currentEvent).inspection !== false,
       onStateChange: (state) => {
         readoutEl.className = `timer-readout ${state === 'stopped' ? 'idle' : state}`;
+        el.querySelector('.timer-layout')?.classList.toggle('is-solving', state === 'running');
         inspHintEl.classList.toggle('hidden', state !== 'inspection');
         if (state !== 'running') {
           phaseStatusEl.classList.add('hidden');
@@ -965,7 +966,11 @@ export default {
       copyToClipboard(getCurrentScramble(), e.currentTarget);
     });
 
+    const scramMoreDetails = el.querySelector('#tmScramMoreDetails');
+    const closeScramMore = () => { if (scramMoreDetails) scramMoreDetails.open = false; };
+
     editScramBtn.addEventListener('click', () => {
+      closeScramMore();
       openEditScrambleModal(getCurrentScramble(), (nextScram) => {
         scrambleHistory.push(nextScram);
         scrambleIdx = scrambleHistory.length - 1;
@@ -975,6 +980,7 @@ export default {
     });
 
     watchScramBtn?.addEventListener('click', () => {
+      closeScramMore();
       openWatchScrambleModal(getCurrentScramble(), currentEvent);
     });
 
@@ -985,12 +991,14 @@ export default {
     });
 
     toggleNetBtn.addEventListener('click', () => {
+      closeScramMore();
       const order = ['2d', '3d', 'off'];
       const cur = getPreviewMode();
       setPreviewMode(order[(order.indexOf(cur) + 1) % order.length]);
     });
 
     preview3dBtn.addEventListener('click', () => {
+      closeScramMore();
       open3DPreviewModal(getCurrentScramble(), currentEvent);
     });
 

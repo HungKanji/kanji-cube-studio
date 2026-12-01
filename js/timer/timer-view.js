@@ -52,31 +52,36 @@ export function buildTimerPageHTML(cfg) {
 
       <!-- Cột giữa: Điều khiển, Scramble, Readout, Smart Cube -->
       <section id="tmCenterCard" class="card timer-center-card">
-        <div style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;" data-no-timer="1">
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            <select id="tmEventSel" class="input" style="width:auto;padding:6px 10px;font-size:0.84rem;">${evOptions}</select>
-            <select id="tmModeSel" class="input" style="width:auto;padding:6px 10px;font-size:0.84rem;">${modeOptions}</select>
-            <span id="tmHzBadge" class="badge badge-accent">⚡ ${cfg.refreshHz || 120}Hz</span>
+        <div style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;" data-no-timer="1">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="tmEventSel" class="input" style="width:auto;padding:7px 12px;font-size:0.85rem;font-weight:600;">${evOptions}</select>
+            <select id="tmModeSel" class="input" style="width:auto;padding:7px 12px;font-size:0.85rem;">${modeOptions}</select>
+            <span id="tmHzBadge" class="badge badge-violet hidden">⚡ ${cfg.refreshHz || 120}Hz</span>
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            <button id="tmNewScramBtn" type="button" class="btn btn-sm btn-primary">🎲 Scramble mới</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <button id="tmBtBtn" type="button" class="btn btn-sm">📡 Bluetooth</button>
             <button id="tmSettingsBtn" type="button" class="icon-btn" title="Cài đặt nhanh">⚙</button>
             <button id="tmShortcutsBtn" type="button" class="icon-btn" title="Phím tắt">⌨</button>
           </div>
         </div>
 
-        <div class="scramble-box" style="margin-top:12px;" data-no-timer="1">
+        <div class="scramble-box" style="margin-top:14px;" data-no-timer="1">
           <div id="tmScrambleText" class="scramble-text">Đang tạo scramble…</div>
           <div class="scramble-actions">
-            <button id="tmPrevScramBtn" type="button" class="btn btn-sm" title="Scramble trước">◀ Trước</button>
-            <button id="tmNextScramBtn" type="button" class="btn btn-sm" title="Scramble tiếp">Tiếp ▶</button>
-            <button id="tmLockScramBtn" type="button" class="btn btn-sm">🔓 Khoá</button>
-            <button id="tmCopyScramBtn" type="button" class="btn btn-sm">📋 Chép</button>
-            <button id="tmEditScramBtn" type="button" class="btn btn-sm">✏ Sửa</button>
-            <button id="tmWatchScramBtn" type="button" class="btn btn-sm" title="Xem từng bước xáo 3D">▶ Xem cách xáo</button>
-            <button id="tmToggleNetBtn" type="button" class="btn btn-sm" title="Chuyển xem trước (Ẩn / 2D / 3D)">👁 2D</button>
-            <button id="tmPreview3dBtn" type="button" class="btn btn-sm" title="Mở cửa sổ xem trước 3D lớn">🧊 3D</button>
+            <button id="tmNewScramBtn" type="button" class="btn btn-sm btn-primary">🎲 Scramble mới</button>
+            <button id="tmPrevScramBtn" type="button" class="btn btn-sm btn-ghost" title="Scramble trước">◀</button>
+            <button id="tmNextScramBtn" type="button" class="btn btn-sm btn-ghost" title="Scramble tiếp">▶</button>
+            <button id="tmLockScramBtn" type="button" class="btn btn-sm btn-ghost">🔓 Khoá</button>
+            <button id="tmCopyScramBtn" type="button" class="btn btn-sm btn-ghost">📋 Chép</button>
+            <details class="scram-more-wrap" id="tmScramMoreDetails">
+              <summary class="btn btn-sm btn-ghost">⋯ Công cụ</summary>
+              <div class="scram-more-popover">
+                <button id="tmEditScramBtn" type="button" class="btn btn-sm">✏ Sửa scramble</button>
+                <button id="tmWatchScramBtn" type="button" class="btn btn-sm">▶ Xem từng bước xáo 3D</button>
+                <button id="tmPreview3dBtn" type="button" class="btn btn-sm">🧊 Mở cửa sổ 3D lớn</button>
+                <button id="tmToggleNetBtn" type="button" class="btn btn-sm">👁 Chuyển xem trước</button>
+              </div>
+            </details>
           </div>
         </div>
 
@@ -226,27 +231,48 @@ export function renderSolveList(listEl, solves, precision, { onSelect, onDelete 
 export function renderStatTiles(tilesEl, stats, precision) {
   if (!tilesEl) return;
   const fmt = (v) => (v === null || v === undefined ? '—' : formatTime(v, precision));
-  const items = [
-    { label: 'PB (Tốt nhất)', val: fmt(stats.best), accent: true },
-    { label: 'Tệ nhất', val: fmt(stats.worst) },
-    { label: 'Trung bình', val: fmt(stats.mean) },
-    { label: 'mo3', val: fmt(stats.mo3) },
-    { label: 'ao5', val: fmt(stats.ao5), accent: true },
-    { label: 'ao12', val: fmt(stats.ao12), accent: true },
-    { label: 'ao5 PB', val: fmt(stats.bestAo5) },
-    { label: 'ao12 PB', val: fmt(stats.bestAo12) },
-    { label: 'ao25', val: fmt(stats.ao25) },
-    { label: 'ao50', val: fmt(stats.ao50) }
+  const heroItems = [
+    { label: '🏆 PB (Tốt nhất)', val: fmt(stats.best), tone: 'tone-gold' },
+    { label: '⚡ Ao5 hiện tại', val: fmt(stats.ao5), tone: 'tone-cyan' },
+    { label: '🔮 Ao12 hiện tại', val: fmt(stats.ao12), tone: 'tone-violet' },
+    { label: '📈 Trung bình', val: fmt(stats.mean), tone: 'tone-emerald' }
   ];
 
-  tilesEl.innerHTML = items
-    .map((it) => `
-      <div class="stat-tile">
-        <div class="stat-tile-label">${it.label}</div>
-        <div class="stat-tile-val" style="${it.accent ? 'color:var(--accent);' : ''}">${escapeHtml(it.val)}</div>
+  const subItems = [
+    { label: 'mo3', val: fmt(stats.mo3) },
+    { label: 'Tệ nhất', val: fmt(stats.worst) },
+    { label: 'Ao5 PB', val: fmt(stats.bestAo5) },
+    { label: 'Ao12 PB', val: fmt(stats.bestAo12) },
+    { label: 'Ao25', val: fmt(stats.ao25) },
+    { label: 'Ao50', val: fmt(stats.ao50) }
+  ];
+
+  const wasOpen = tilesEl.querySelector('.stat-more-drawer')?.open;
+
+  tilesEl.innerHTML = `
+    <div class="stat-hero-grid">
+      ${heroItems.map((it) => `
+        <div class="stat-tile ${it.tone}">
+          <div class="stat-tile-label">${it.label}</div>
+          <div class="stat-tile-val">${escapeHtml(it.val)}</div>
+        </div>
+      `).join('')}
+    </div>
+    <details class="stat-more-drawer" ${wasOpen ? 'open' : ''}>
+      <summary>
+        <span>Chỉ số mở rộng (Ao25, Ao50, mo3…)</span>
+        <span>▾</span>
+      </summary>
+      <div class="stat-sub-grid">
+        ${subItems.map((it) => `
+          <div class="stat-sub-item">
+            <span class="muted">${it.label}</span>
+            <strong class="mono">${escapeHtml(it.val)}</strong>
+          </div>
+        `).join('')}
       </div>
-    `)
-    .join('');
+    </details>
+  `;
 }
 
 export function renderScrambleDisplay(el, scramble, matchedCount = 0, isSmartGuide = false) {

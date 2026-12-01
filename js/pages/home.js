@@ -10,32 +10,13 @@ import { ACHIEVEMENTS } from '../data/achievements.js';
 import { computeStats } from '../stats/stats.js';
 import { hasFirebaseConfig } from '../online/firebase-config.js';
 
-const NEWS_SLIDES = [
-  {
-    badge: 'KANJICUBE STUDIO • HÙNGKANJI',
-    title: 'Đạo quán Speedcubing Toàn diện — Hệ thống Kiếm đạo 10 Cấp',
-    desc: 'Rèn luyện từ 6 Kyū đến Kiếm Thánh HùngKanji với Timer 240Hz, Cross Lab, 3D Studio, CFOP/COLL/CMLL và Đấu tập Bot 3D.'
-  },
-  {
-    badge: 'CROSS LAB & SOLVER',
-    title: 'Cross, Cross+1, X-Cross, XX-Cross & So sánh 6 hướng màu',
-    desc: 'Tìm lời giải ngắn nhất hoặc dễ xoay theo fingertrick, giải nhanh Kociemba, CFOP từng bước và Pyraminx tối ưu.'
-  },
-  {
-    badge: 'PLL ATTACK & KHOÁ HỌC 7 BƯỚC',
-    title: 'Port trọn vẹn 21 PLL Attack + Khoá học tương tác 3D',
-    desc: 'Chấm split 21 PLL, nhận diện F2L bằng tô màu, học 2×2 Ortega/CLL, 4×4–5×5 Yau/Hoya và BLD Speffz.'
-  },
-  {
-    badge: 'BLUETOOTH & ĐẠO TRƯỜNG ONLINE',
-    title: 'Smart Cube GAN / GiiKER / GoCube / QiYi / MoYu + Thăng hạng',
-    desc: 'Ghi reconstruction từng move, tính TPS tự động và giao đấu trực tuyến 1v1/2v2 qua WebRTC.'
-  }
-];
-
-let slideIdx = 0;
-let slideTimer = null;
 let unsubs = [];
+
+const MISSION_COLORS = [
+  'linear-gradient(90deg, #38bdf8, #60a5fa)',
+  'linear-gradient(90deg, #a78bfa, #f472b6)',
+  'linear-gradient(90deg, #fbbf24, #fb923c)'
+];
 
 export default {
   async mount(el) {
@@ -60,75 +41,64 @@ export default {
 
       const pbStr = stats333.best && Number.isFinite(stats333.best) ? `${formatTime(stats333.best, precision)}s` : '—';
       const ao5Str = stats333.ao5 && Number.isFinite(stats333.ao5) ? `${formatTime(stats333.ao5, precision)}s` : '—';
-      const slide = NEWS_SLIDES[slideIdx % NEWS_SLIDES.length];
 
       el.innerHTML = `
         <div class="lobby-hero">
-          <div class="card" style="margin:0;display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
-            <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
-              <div class="player-avatar-sm" style="width:62px;height:62px;font-size:1.4rem;">
+          <div class="card hero-profile-card">
+            <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
+              <div class="player-avatar-sm" style="width:66px;height:66px;font-size:1.45rem;box-shadow:0 8px 22px rgba(56,189,248,0.28);">
                 ${p.avatar ? `<img src="${p.avatar}" alt="">` : escapeHtml((p.name || 'HK').slice(0, 2).toUpperCase())}
               </div>
-              <div style="flex:1;min-width:190px;">
+              <div style="flex:1;min-width:200px;">
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <strong style="font-size:1.25rem;">${escapeHtml(p.name || 'HùngKanji')}</strong>
+                  <strong style="font-size:1.35rem;letter-spacing:-0.02em;">${escapeHtml(p.name || 'HùngKanji')}</strong>
                   <span class="badge badge-accent">Lv.${lv}</span>
-                  <span class="badge" style="color:${rank.tier.color};">${rank.tier.icon} ${rank.fullName}</span>
+                  <span class="badge badge-gold">${rank.tier.icon} ${rank.fullName}</span>
                 </div>
-                <div style="margin-top:6px;">
+                <div class="muted" style="font-size:0.84rem;margin-top:4px;">
+                  3×3 PB: <strong style="color:var(--gold);" class="mono">${pbStr}</strong> •
+                  Ao5: <strong style="color:var(--cyan);" class="mono">${ao5Str}</strong> •
+                  Tổng <strong style="color:var(--text);">${solves.length}</strong> lượt giải
+                </div>
+                <div style="margin-top:10px;">
                   <div style="display:flex;justify-content:space-between;font-size:0.76rem;" class="muted">
                     <span>EXP: ${g.xp || 0} / ${xpNeed} (${xpPct}%)</span>
-                    <span>Thượng võ: ${g.trust ?? 100}/100 • ELO ${g.elo ?? 1000} • ⚔ ${g.swordPoints ?? 0} Điểm Kiếm</span>
+                    <span>ELO ${g.elo ?? 1000} • ⚔ ${g.swordPoints ?? 0} Điểm Kiếm</span>
                   </div>
-                  <div class="xp-bar-track" style="margin-top:4px;">
+                  <div class="xp-bar-track" style="margin-top:5px;">
                     <div class="xp-bar-fill" style="width:${xpPct}%;"></div>
                   </div>
                 </div>
-                ${(g.unlockedBadges || []).length ? `
-                  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
-                    ${g.unlockedBadges.map((b) => `<span class="badge badge-warn">${escapeHtml(b)}</span>`).join('')}
-                  </div>
-                ` : ''}
               </div>
             </div>
 
-            <div id="newsBannerBox" style="background:rgba(0,0,0,0.28);border:1px solid var(--border);border-radius:12px;padding:12px 14px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
-                <span class="badge badge-accent">${slide.badge}</span>
-                <div style="display:flex;gap:4px;">
-                  ${NEWS_SLIDES.map((_, i) => `<button type="button" class="icon-btn" data-slide="${i}" style="width:22px;height:22px;font-size:0.7rem;${i === slideIdx ? 'border-color:var(--accent);color:var(--accent);' : ''}">${i + 1}</button>`).join('')}
-                </div>
-              </div>
-              <div style="font-weight:700;font-size:0.98rem;">${slide.title}</div>
-              <div class="muted" style="font-size:0.83rem;margin-top:2px;">${slide.desc}</div>
-            </div>
-
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              <a class="btn btn-gold btn-lg" href="#/arena?quick=1">⚔ Tìm đối thủ</a>
-              <a class="btn btn-primary" href="#/arena">🏟 Vào sảnh phòng</a>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding-top:4px;">
+              <a class="btn btn-primary btn-lg" href="#/timer">⏱ Bấm giờ ngay</a>
+              <a class="btn btn-gold btn-lg" href="#/trainers">🎯 PLL Attack</a>
+              <a class="btn" href="#/arena">⚔ Đạo trường</a>
               <button id="openAchBtn" type="button" class="btn">🏆 Thành tựu (${unlockedCount}/${ACHIEVEMENTS.length})</button>
-              <a class="btn" href="#/invite">📷 Mã QR</a>
-              <a class="btn" href="#/friends">👥 Bạn bè</a>
+              <a class="btn btn-ghost" href="#/invite">📷 Mã QR</a>
             </div>
           </div>
 
-          <div class="card" style="margin:0;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+          <div class="card hero-missions-card">
             <div>
-              <div class="card-title-row" style="margin-bottom:8px;">
-                <h3 style="margin:0;">Nhiệm vụ hôm nay</h3>
-                <span class="badge">${season.label}</span>
+              <div class="card-title-row" style="margin-bottom:10px;">
+                <h3 style="margin:0;font-size:1rem;">🎯 Nhiệm vụ hôm nay</h3>
+                <span class="badge badge-gold">${season.label}</span>
               </div>
-              <div style="display:flex;flex-direction:column;gap:8px;">
-                ${dm.items.map((m) => {
+              <div style="display:flex;flex-direction:column;gap:9px;">
+                ${dm.items.map((m, idx) => {
                   const pct = Math.min(100, Math.round(((m.progress || 0) / m.target) * 100));
+                  const barBg = MISSION_COLORS[idx % MISSION_COLORS.length];
                   return `
-                    <div style="background:rgba(0,0,0,0.24);border:1px solid var(--border);border-radius:10px;padding:8px 10px;">
-                      <div style="display:flex;justify-content:space-between;font-size:0.82rem;">
-                        <span>${m.claimed ? '✅' : '🎯'} ${escapeHtml(m.title)}</span>
-                        <span class="mono">${m.progress || 0}/${m.target} (+${m.xp} XP)</span>
+                    <div class="mission-row">
+                      <div style="display:flex;justify-content:space-between;font-size:0.83rem;gap:8px;">
+                        <span>${m.claimed ? '✅' : '✨'} ${escapeHtml(m.title)}</span>
+                        <span class="mono muted" style="white-space:nowrap;">${m.progress || 0}/${m.target} <strong style="color:var(--gold);">+${m.xp}XP</strong></span>
                       </div>
-                      <div class="xp-bar-track" style="margin-top:5px;height:6px;">
-                        <div class="xp-bar-fill" style="width:${pct}%;"></div>
+                      <div class="xp-bar-track" style="margin-top:6px;height:6px;">
+                        <div class="xp-bar-fill" style="width:${pct}%;background:${barBg};"></div>
                       </div>
                     </div>
                   `;
@@ -136,121 +106,219 @@ export default {
               </div>
             </div>
 
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--border);">
-              <span class="muted" style="font-size:0.8rem;">Đẳng cấp kế tiếp: ${rank.nextTier ? `${rank.nextTier.icon} ${rank.nextTier.name} (cần thêm ${rank.neededForNext} ⚔)` : 'Đã đạt đỉnh Kiếm Thánh!'}</span>
-              <a class="btn btn-sm" href="#/rank">Xem Đẳng cấp ›</a>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--border);">
+              <span class="muted" style="font-size:0.8rem;">
+                ${rank.nextTier ? `Cấp tiếp: ${rank.nextTier.icon} ${rank.nextTier.name} (còn ${rank.neededForNext} ⚔)` : 'Đã đạt đỉnh Kiếm Thánh!'}
+              </span>
+              <a class="btn btn-sm" href="#/rank">Bảng Đẳng cấp ›</a>
             </div>
           </div>
         </div>
 
-        <div class="mode-big-grid">
-          <a class="mode-card" href="#/timer">
-            <div>
-              <div class="card-title-row"><strong>⏱ BẤM GIỜ PRO</strong><span class="badge badge-accent">⚡ ${st.refreshHz || 120}Hz</span></div>
-              <div class="muted" style="font-size:0.83rem;">17 event WCA, quan sát 15s, ảnh 2D/3D, thẻ chia sẻ PNG, Smart Cube/Timer Bluetooth.</div>
-            </div>
-            <div class="mono" style="font-size:0.82rem;color:var(--accent);">3×3 PB: ${pbStr} • Ao5: ${ao5Str} • ${solves.length} solves</div>
-          </a>
-
-          <a class="mode-card" href="#/trainers">
-            <div>
-              <div class="card-title-row"><strong>🎯 LUYỆN TẬP &amp; PLL ATTACK</strong><span class="badge badge-pass">6 chế độ</span></div>
-              <div class="muted" style="font-size:0.83rem;">PLL Attack 21 case, SRS từng case, Nhận diện, Cross, BLD Speffz, Metronome.</div>
-            </div>
-            <div style="font-size:0.82rem;color:var(--accent);">Vào luyện tập ›</div>
-          </a>
-
-          <a class="mode-card" href="#/cross">
-            <div>
-              <div class="card-title-row"><strong>➕ CROSS LAB</strong><span class="badge badge-accent">X-Cross / 6 màu</span></div>
-              <div class="muted" style="font-size:0.83rem;">So sánh 6 hướng màu, chấm điểm Dễ xoay, giải Cross / C+1 / X-Cross / XX-Cross.</div>
-            </div>
-            <div style="font-size:0.82rem;color:var(--accent);">Mở Cross Lab ›</div>
-          </a>
-
-          <a class="mode-card" href="#/algs">
-            <div>
-              <div class="card-title-row"><strong>📘 THƯ VIỆN CÔNG THỨC</strong><span class="badge">${learnedCount}/119</span></div>
-              <div class="muted" style="font-size:0.83rem;">F2L 4 khe, OLL, PLL, COLL 40, CMLL 42, LSE, nhận diện F2L tô màu + phát 3D.</div>
-            </div>
-            <div style="font-size:0.82rem;color:var(--accent);">Mở thư viện ›</div>
-          </a>
-
-          <a class="mode-card" href="#/puzzles">
-            <div>
-              <div class="card-title-row"><strong>🧩 2×2 · 4×4 · 5×5 &amp; PYRAMINX</strong><span class="badge">Đa biến thể</span></div>
-              <div class="muted" style="font-size:0.83rem;">Ortega, CLL, Yau, Reduction, Hoya, Parity, L2E và bộ giải Pyraminx tối ưu.</div>
-            </div>
-            <div style="font-size:0.82rem;color:var(--accent);">Khám phá ›</div>
-          </a>
-
-          <a class="mode-card" href="#/course">
-            <div>
-              <div class="card-title-row"><strong>🧭 KHOÁ HỌC 7 BƯỚC</strong><span class="badge badge-pass">Người mới</span></div>
-              <div class="muted" style="font-size:0.83rem;">Hướng dẫn tương tác từng tình huống có 3D trực quan cho người mới bắt đầu.</div>
-            </div>
-            <div style="font-size:0.82rem;color:var(--accent);">Học ngay ›</div>
-          </a>
-
-          <a class="mode-card" href="#/solver">
-            <div>
-              <div class="card-title-row"><strong>🧠 GIẢI CUBE (SOLVER)</strong><span class="badge">Camera + 2D</span></div>
-              <div class="muted" style="font-size:0.83rem;">Tô màu, quét camera, nhập scramble hoặc Smart Cube → Giải Kociemba &amp; CFOP.</div>
-            </div>
-            <div style="font-size:0.82rem;color:var(--accent);">Giải ngay ›</div>
-          </a>
-
-          <a class="mode-card" href="#/studio">
-            <div>
-              <div class="card-title-row"><strong>🧊 RUBIK 3D STUDIO</strong><span class="badge">2×2 – 7×7</span></div>
-              <div class="muted" style="font-size:0.83rem;">Xoay phím/kéo chuột trực tiếp, 9 Mask CFOP/Roux và ví dụ giải trực tiếp.</div>
-            </div>
-            <div style="font-size:0.82rem;color:var(--accent);">Mở Studio 3D ›</div>
-          </a>
-
-          <a class="mode-card" href="#/bot">
-            <div>
-              <div class="card-title-row"><strong>🪵 ĐẤU TẬP BOT 3D</strong><span class="badge">${g.aiWins || 0}T - ${g.aiLosses || 0}B</span></div>
-              <div class="muted" style="font-size:0.83rem;">Đấu với Mộc Kiếm, Phong Ảnh, Hắc Kiếm giải 3D + nghi thức Rei &amp; Webcam.</div>
-            </div>
-            <div style="font-size:0.82rem;color:var(--accent);">Chuỗi thắng: ${g.aiStreak || 0} (Max ${g.aiBestStreak || 0})</div>
-          </a>
-
-          <a class="mode-card" href="#/arena">
-            <div>
-              <div class="card-title-row">
-                <strong>⛩ ĐẠO TRƯỜNG ONLINE</strong>
-                <span class="badge ${fbReady ? 'badge-pass' : 'badge-warn'}">${fbReady ? 'Sẵn sàng' : 'Cần cấu hình Firebase'}</span>
+        <!-- Phân vùng 1: Tốc độ & Bấm giờ -->
+        <section class="lobby-section">
+          <div class="lobby-section-head">
+            <h3 class="lobby-section-title">
+              <span class="lobby-section-dot" style="background:var(--cyan);box-shadow:0 0 10px var(--cyan);"></span>
+              Luyện tốc độ &amp; Phân tích phong độ
+            </h3>
+            <span class="muted" style="font-size:0.8rem;">Tập trung bấm giờ, phản xạ PLL &amp; thống kê</span>
+          </div>
+          <div class="mode-big-grid">
+            <a class="mode-card" data-tone="cyan" href="#/timer">
+              <div style="display:flex;gap:14px;align-items:flex-start;">
+                <span class="mode-icon-box">⏱</span>
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong>Bấm giờ Pro</strong>
+                    <span class="badge badge-accent">Smart Timer BT</span>
+                  </div>
+                  <div class="muted" style="font-size:0.83rem;margin-top:4px;">17 môn WCA, quan sát 15s, kết nối GAN / QiYi Smart Timer &amp; Smart Cube 3D.</div>
+                </div>
               </div>
-              <div class="muted" style="font-size:0.83rem;">Phòng 1v1 / 2v2 / FFA, Handcam WebRTC, BXH Đẳng cấp và Chat bạn bè.</div>
-            </div>
-            <div style="font-size:0.82rem;color:var(--accent);">Vào Đạo trường ›</div>
-          </a>
+              <div class="mode-card-cta"><span>PB: ${pbStr} • Ao5: ${ao5Str}</span><span>Mở ›</span></div>
+            </a>
 
-          <a class="mode-card" href="#/stats">
-            <div>
-              <div class="card-title-row"><strong>📊 THỐNG KÊ &amp; HEATMAP</strong><span class="badge">Median + Filter</span></div>
-              <div class="muted" style="font-size:0.83rem;">Lọc theo ngày, Median, Ao5/12/100/1000, biểu đồ, Heatmap &amp; Import csTimer.</div>
-            </div>
-            <div style="font-size:0.82rem;color:var(--accent);">Xem chi tiết ›</div>
-          </a>
+            <a class="mode-card" data-tone="coral" href="#/trainers">
+              <div style="display:flex;gap:14px;align-items:flex-start;">
+                <span class="mode-icon-box">⚡</span>
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong>PLL Attack &amp; Luyện tập</strong>
+                    <span class="badge badge-coral">6 chế độ</span>
+                  </div>
+                  <div class="muted" style="font-size:0.83rem;margin-top:4px;">21 PLL Time Attack, SRS từng case, Nhận diện nhanh, BLD Speffz &amp; Metronome.</div>
+                </div>
+              </div>
+              <div class="mode-card-cta"><span>Rèn phản xạ tay</span><span>Tập ngay ›</span></div>
+            </a>
 
-          <a class="mode-card" href="#/engine">
-            <div>
-              <div class="card-title-row"><strong>⚙ CÁCH KANJICUBE GIẢI CUBE</strong><span class="badge">Kiến trúc</span></div>
-              <div class="muted" style="font-size:0.83rem;">Tìm hiểu Sticker Sim, Cubie, bảng BFS 190.080 trạng thái &amp; Pyraminx MITM.</div>
-            </div>
-            <div style="font-size:0.82rem;color:var(--accent);">Xem tài liệu &amp; Ghi công ›</div>
-          </a>
-        </div>
+            <a class="mode-card" data-tone="violet" href="#/cross">
+              <div style="display:flex;gap:14px;align-items:flex-start;">
+                <span class="mode-icon-box">➕</span>
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong>Cross &amp; X-Cross Lab</strong>
+                    <span class="badge badge-violet">6 mặt màu</span>
+                  </div>
+                  <div class="muted" style="font-size:0.83rem;margin-top:4px;">So sánh 6 hướng màu, chấm điểm dễ xoay fingertrick cho Cross, C+1 &amp; X-Cross.</div>
+                </div>
+              </div>
+              <div class="mode-card-cta"><span>Tối ưu ≤ 8 bước</span><span>Khám phá ›</span></div>
+            </a>
+
+            <a class="mode-card" data-tone="blue" href="#/stats">
+              <div style="display:flex;gap:14px;align-items:flex-start;">
+                <span class="mode-icon-box">📊</span>
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong>Thống kê &amp; Heatmap</strong>
+                    <span class="badge">csTimer Sync</span>
+                  </div>
+                  <div class="muted" style="font-size:0.83rem;margin-top:4px;">Biểu đồ tiến bộ Ao5/Ao12/Ao100, phân bố thời gian, lịch nhiệt &amp; nhập xuất dữ liệu.</div>
+                </div>
+              </div>
+              <div class="mode-card-cta"><span>${solves.length} lượt đã lưu</span><span>Xem biểu đồ ›</span></div>
+            </a>
+          </div>
+        </section>
+
+        <!-- Phân vùng 2: Công thức & Mô phỏng 3D -->
+        <section class="lobby-section">
+          <div class="lobby-section-head">
+            <h3 class="lobby-section-title">
+              <span class="lobby-section-dot" style="background:var(--emerald);box-shadow:0 0 10px var(--emerald);"></span>
+              Kho công thức &amp; Giải thông minh 3D
+            </h3>
+            <span class="muted" style="font-size:0.8rem;">Học trực quan từng bước xoay trên mô hình 3D</span>
+          </div>
+          <div class="mode-big-grid">
+            <a class="mode-card" data-tone="violet" href="#/algs">
+              <div style="display:flex;gap:14px;align-items:flex-start;">
+                <span class="mode-icon-box">📘</span>
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong>Thư viện Công thức</strong>
+                    <span class="badge badge-violet">${learnedCount}/119 đã thuộc</span>
+                  </div>
+                  <div class="muted" style="font-size:0.83rem;margin-top:4px;">F2L 4 góc nhìn, OLL 57, PLL 21, COLL, Roux CMLL/LSE kèm tô màu nhận diện.</div>
+                </div>
+              </div>
+              <div class="mode-card-cta"><span>CFOP &amp; Roux đầy đủ</span><span>Tra cứu ›</span></div>
+            </a>
+
+            <a class="mode-card" data-tone="emerald" href="#/solver">
+              <div style="display:flex;gap:14px;align-items:flex-start;">
+                <span class="mode-icon-box">🧠</span>
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong>Giải Cube (Solver)</strong>
+                    <span class="badge badge-pass">Camera + 2D</span>
+                  </div>
+                  <div class="muted" style="font-size:0.83rem;margin-top:4px;">Quét màu bằng camera hoặc tô phẳng 2D để giải ngắn nhất Kociemba &amp; từng bước CFOP.</div>
+                </div>
+              </div>
+              <div class="mode-card-cta"><span> Kiểm tra lỗi lắp sai cube</span><span>Giải ngay ›</span></div>
+            </a>
+
+            <a class="mode-card" data-tone="cyan" href="#/studio">
+              <div style="display:flex;gap:14px;align-items:flex-start;">
+                <span class="mode-icon-box">🧊</span>
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong>Rubik 3D Studio</strong>
+                    <span class="badge badge-accent">2×2 – 7×7</span>
+                  </div>
+                  <div class="muted" style="font-size:0.83rem;margin-top:4px;">Xoay tự do bằng bàn phím/chuột với 9 chế độ ẩn mặt nạ luyện F2L, OLL, Roux.</div>
+                </div>
+              </div>
+              <div class="mode-card-cta"><span>Không gian 3D mượt</span><span>Mở Studio ›</span></div>
+            </a>
+
+            <a class="mode-card" data-tone="emerald" href="#/course">
+              <div style="display:flex;gap:14px;align-items:flex-start;">
+                <span class="mode-icon-box">🧭</span>
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong>Khoá học 7 Bước</strong>
+                    <span class="badge badge-pass">Nhập môn</span>
+                  </div>
+                  <div class="muted" style="font-size:0.83rem;margin-top:4px;">Lộ trình cầm tay chỉ việc giải hoàn chỉnh khối 3×3 từ con số 0 có mô phỏng 3D.</div>
+                </div>
+              </div>
+              <div class="mode-card-cta"><span>Dễ hiểu &amp; trực quan</span><span>Bắt đầu học ›</span></div>
+            </a>
+          </div>
+        </section>
+
+        <!-- Phân vùng 3: Biến thể & Đạo trường Kiếm đạo -->
+        <section class="lobby-section" style="margin-bottom:8px;">
+          <div class="lobby-section-head">
+            <h3 class="lobby-section-title">
+              <span class="lobby-section-dot" style="background:var(--gold);box-shadow:0 0 10px var(--gold);"></span>
+              Biến thể WCA &amp; Đạo trường Giao đấu
+            </h3>
+            <span class="muted" style="font-size:0.8rem;">Mở rộng sang 2×2–5×5, Pyraminx, đấu Bot &amp; Online</span>
+          </div>
+          <div class="mode-big-grid">
+            <a class="mode-card" data-tone="gold" href="#/arena">
+              <div style="display:flex;gap:14px;align-items:flex-start;">
+                <span class="mode-icon-box">⛩</span>
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong>Đạo trường Online</strong>
+                    <span class="badge ${fbReady ? 'badge-pass' : 'badge-gold'}">${fbReady ? 'Trực tuyến' : 'Chế độ Offline'}</span>
+                  </div>
+                  <div class="muted" style="font-size:0.83rem;margin-top:4px;">Đấu phòng 1v1 / 2v2 / Tự do, chia sẻ Handcam WebRTC, kết bạn &amp; leo bảng xếp hạng.</div>
+                </div>
+              </div>
+              <div class="mode-card-cta"><span>Giao lưu tốc độ</span><span>Vào sảnh ›</span></div>
+            </a>
+
+            <a class="mode-card" data-tone="coral" href="#/bot">
+              <div style="display:flex;gap:14px;align-items:flex-start;">
+                <span class="mode-icon-box">🪵</span>
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong>Đấu tập Bot 3D</strong>
+                    <span class="badge badge-coral">${g.aiWins || 0}T - ${g.aiLosses || 0}B</span>
+                  </div>
+                  <div class="muted" style="font-size:0.83rem;margin-top:4px;">So tài trực tiếp cùng Mộc Kiếm, Phong Ảnh, Hắc Kiếm giải 3D thời gian thực.</div>
+                </div>
+              </div>
+              <div class="mode-card-cta"><span>Chuỗi thắng: ${g.aiStreak || 0}</span><span>Khiêu chiến ›</span></div>
+            </a>
+
+            <a class="mode-card" data-tone="cyan" href="#/puzzles">
+              <div style="display:flex;gap:14px;align-items:flex-start;">
+                <span class="mode-icon-box">🧩</span>
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong>2×2 · 4×4 · 5×5 &amp; Pyraminx</strong>
+                    <span class="badge badge-accent">Đa biến thể</span>
+                  </div>
+                  <div class="muted" style="font-size:0.83rem;margin-top:4px;">Ortega, CLL, Yau, Hoya, công thức xử lý Parity chẵn/lẻ &amp; bộ giải tối ưu Pyraminx.</div>
+                </div>
+              </div>
+              <div class="mode-card-cta"><span>Mở rộng nội dung WCA</span><span>Xem ngay ›</span></div>
+            </a>
+
+            <a class="mode-card" data-tone="violet" href="#/coach">
+              <div style="display:flex;gap:14px;align-items:flex-start;">
+                <span class="mode-icon-box">🤖</span>
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong>Coach AI &amp; Lộ trình</strong>
+                    <span class="badge badge-violet">Gemini Flash</span>
+                  </div>
+                  <div class="muted" style="font-size:0.83rem;margin-top:4px;">Phân tích lịch sử thời gian thực tế để chỉ ra khâu yếu nhất và gợi ý bài tập mỗi ngày.</div>
+                </div>
+              </div>
+              <div class="mode-card-cta"><span>Huấn luyện viên cá nhân</span><span>Trò chuyện ›</span></div>
+            </a>
+          </div>
+        </section>
       `;
-
-      el.querySelectorAll('[data-slide]').forEach((b) => {
-        b.addEventListener('click', () => {
-          slideIdx = Number(b.getAttribute('data-slide'));
-          render();
-        });
-      });
 
       el.querySelector('#openAchBtn')?.addEventListener('click', () => {
         const map = store.get().gamify?.unlockedAchievements || {};
@@ -259,10 +327,10 @@ export default {
             ${ACHIEVEMENTS.map((a) => {
               const ok = Boolean(map[a.id]);
               return `
-                <div style="padding:10px;border-radius:10px;border:1px solid ${ok ? 'var(--green)' : 'var(--border)'};background:rgba(0,0,0,0.25);opacity:${ok ? '1' : '0.55'};">
-                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div style="padding:12px;border-radius:12px;border:1px solid ${ok ? 'var(--emerald)' : 'var(--border)'};background:var(--surface-2);opacity:${ok ? '1' : '0.6'};">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                     <strong>${a.icon} ${escapeHtml(a.name)}</strong>
-                    <span class="badge ${ok ? 'badge-pass' : ''}">${ok ? 'Đã mở' : `+${a.xp} XP`}</span>
+                    <span class="badge ${ok ? 'badge-pass' : 'badge-gold'}">${ok ? 'Đã mở' : `+${a.xp} XP`}</span>
                   </div>
                   <div class="muted" style="font-size:0.8rem;margin-top:4px;">${escapeHtml(a.desc)}</div>
                 </div>
@@ -276,21 +344,12 @@ export default {
 
     render();
 
-    slideTimer = setInterval(() => {
-      slideIdx = (slideIdx + 1) % NEWS_SLIDES.length;
-      render();
-    }, 5000);
-
     unsubs.push(
       bus.on('gamify:updated', render),
       bus.on('missions:updated', render)
     );
   },
   unmount() {
-    if (slideTimer) {
-      clearInterval(slideTimer);
-      slideTimer = null;
-    }
     while (unsubs.length) {
       const fn = unsubs.pop();
       fn?.();
